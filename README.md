@@ -13,7 +13,7 @@ NeoFramework is a modern and robust PHP framework that offers a complete structu
 - 📋 Data Validation
 - 🔐 Session Management
 - 📊 Logging System
-- 🎨 Asset Bundler
+- ⚡ Vite Integration (HMR in development, content-hashed assets in production)
 - 🔄 Dependency Injection Container
 
 ## Requirements
@@ -21,6 +21,7 @@ NeoFramework is a modern and robust PHP framework that offers a complete structu
 - PHP 8.0 or higher
 - Composer
 - Web server (Apache/Nginx)
+- Node.js 20.19+ or 22.12+, and npm (or pnpm/yarn/bun) — required to build assets
 
 ## Installation
 
@@ -32,6 +33,7 @@ composer create-project neoframework/neoframework your-project-name
 2. Install dependencies:
 ```bash
 composer install
+npm install
 ```
 
 3. Configure your environment:
@@ -56,11 +58,17 @@ your-project/
 │   └── Enums/         # Enumeration classes
 ├── Config/            # Configuration files
 ├── Logs/             # Application logs
-├── Resources/        # Frontend assets
+├── resources/        # Frontend sources (Vite entrypoints)
+│   ├── css/
+│   └── js/
 ├── Tests/            # Tests Repository
-├── Cache/           # Cache files
-├── public/          # Public directory (web root)
-└── vendor/          # Composer dependencies
+├── Cache/            # Cache files
+├── public/           # Public directory (web root)
+│   └── build/        # Vite output (generated, git-ignored)
+├── vendor/           # Composer dependencies
+├── node_modules/     # npm dependencies (git-ignored)
+├── package.json
+└── vite.config.js
 ```
 
 ## Basic Usage
@@ -68,97 +76,130 @@ your-project/
 ### Routing with Attributes
 
 ```php
+use NeoFramework\Core\Abstract\Controller;
 use NeoFramework\Core\Attributes\Route;
+use NeoFramework\Core\Attributes\RoutePrefix;
+use NeoFramework\Core\Response;
 
-class UserController
+#[RoutePrefix('/users')]
+class UserController extends Controller
 {
-    #[Route("index",['GET','POST'])]
-    public function index():Response
+    #[Route('/', ['GET'], name: 'users.index')]
+    public function index(): Response
     {
-        // Controller logic
-
         return $this->response;
     }
 
-    #[Route("show/{:any}/{:num:optional}")]
-    public function show(string $srt,int|float $id):Response
+    #[Route('/{id:\\d+}', ['GET'], name: 'users.show')]
+    public function show(int $id): Response
     {
-        // Controller logic
-
-        return $this->response;
+        return $this->json(['id' => $id]);
     }
 }
 ```
 
-#### Rewrite of routes
-
-```
-your-project/
-├── Config/
-│   ├── route_rewrite.config.php    # Here you can configure a rewrite of a route
-```
-
-```php
-<?php 
-
-return [
-    "your-route-first-parmeter-path" => "YourRouteController",
-];
-```
+Generate links with `route('users.show', ['id' => 10])`. Route paths are absolute;
+`{name}` captures a segment, `{id:\\d+}` constrains it, and `{slug?}` is optional.
 
 ### Middleware System
 
 #### Middleware Class
 ```php
-    public function __construct(
-        private bool $Auth = true,
-    ) {
-    }
-
-    public function before(Controller $controller): Controller
+final class Auth implements MiddlewareInterface
+{
+    public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $response = $controller->getResponse();
-
-        if($Auth){
-            $response->addContent("Hello");
-        }else{
-            $response->go("login");
-            $response->send();
+        if (!$request->getAttribute('user')) {
+            return (new Response())->json(['error' => 'Unauthorized'], 401);
         }
-
-        $controller->setResponse($response);
-
-        return $controller;
+        return $handler->handle($request)->withHeader('X-Authenticated', '1');
     }
-
-    public function after(Response $response): Response
-    {
-        $response->addContent("Bye");
-
-        return $response;
-    }
+}
 ```
 
 #### Controller
 ```php
+use NeoFramework\Core\Attributes\Middleware;
 use NeoFramework\Core\Attributes\Route;
 
-class UserController
+#[Middleware(Auth::class)]
+class UserController extends Controller
 {
-    #[Route("index",['GET','POST'])]
-    #[Middleware(new Auth(true))]
+    #[Route('/users', ['GET'])]
     public function index()
     {
         // Controller logic
     }
 
-    #[Route("show/{:any}/{:num:optional}")]
-    public function show(string $srt,int|float $id)
+    #[Route('/users/{id:\\d+}', ['GET'])]
+    public function show(int $id)
     {
         // Controller logic
     }
 }
 ```
+
+### Request and Response
+
+Both are PSR-7 messages: `Request` extends `ServerRequestInterface` and `Response`
+extends `ResponseInterface`, so any PSR-15 middleware from the ecosystem works
+unchanged. On top of the standard API they add NeoFramework conveniences.
+
+**Immutability is the rule that bites first.** Status and headers are immutable —
+you must keep the return value. The body is not: `addContent()` mutates it.
+
+```php
+// wrong: the return value is discarded, the response stays 200
+$this->response->withStatus(201);
+
+// right
+return $this->response->withStatus(201)->withHeader('X-Id', '10');
+```
+
+#### Reading the request
+
+```php
+public function show(int $id): Response
+{
+    $this->request->get('page');          // query string
+    $this->request->post('email');        // parsed body
+    $this->request->cookie('session');    // cookie
+    $this->request->all();                // query < body < JSON < files
+    $this->request->file('avatar');       // UploadedFileInterface|array|null
+    $this->request->headerLine('Accept'); // ?string, null when absent
+    $this->request->bodyString();         // raw body as string
+    $this->request->getBodyAsJson(true);  // decoded JSON
+    $this->request->basePath();           // '' unless installed in a subdirectory
+
+    // PSR-7 proper
+    $this->request->getMethod();
+    $this->request->getUri()->getPath();
+    $this->request->getQueryParams();
+    $this->request->getHeader('Accept');  // array, per PSR-7
+}
+```
+
+Pass `true` to `get()`, `post()` and `cookie()` to HTML-escape the value on read.
+Input is **not** escaped by default.
+
+#### Building the response
+
+```php
+$this->json(['id' => 1]);            // application/json
+$this->text('plain');                // text/plain
+$this->html($layout);                // text/html, accepts a Layout
+$this->response->go('/users');       // internal redirect, 302
+$this->response->goToSite('https://example.com');
+$this->response->withContentType('text/csv', 'UTF-8');
+$this->response->withCookie('token', $value, httpOnly: true, sameSite: 'Lax');
+$this->response->addContent('chunk'); // mutates the body, chainable
+```
+
+`go()` refuses absolute URLs and `goToSite()` refuses anything that is not
+http/https, so a user-supplied destination cannot turn into an open redirect.
+
+An action must return a `ResponseInterface`. Returning `$this->response`
+unchanged sends an empty 200.
 
 ### Data Validation
 
@@ -192,6 +233,30 @@ if ($validator->hasError()) {
 }
 ```
 
+### Testing HTTP
+
+`HttpKernel::handle()` returns a response without emitting anything, so tests exercise
+the real production stack in memory — no server, no superglobals, no output buffering.
+
+```php
+use NeoFramework\Core\Testing\HttpTestCase;
+
+final class UserTest extends HttpTestCase
+{
+    protected function controllers(): array { return [UserController::class]; }
+
+    public function testShow(): void
+    {
+        $this->getJson('/users/42')->assertOk()->assertJsonPath('id', 42);
+        $this->delete('/users/1')->assertMethodNotAllowed()->assertAllows(['GET', 'HEAD']);
+    }
+}
+```
+
+The client keeps a cookie jar, so session flows are testable, and two clients in the
+same process stay independent. `withBasePath()`, `withHeader()` and `withCsrfToken()`
+configure it. See `UPGRADE.md` §26.
+
 ## Dependency Injection in NeoFramework
 
 NeoFramework uses [PHP-DI](https://php-di.org/) to handle dependency injection, providing an elegant way to manage class dependencies and promote cleaner, more testable code.
@@ -212,16 +277,16 @@ class UserController
         // The User model is automatically injected
     }
     
-    #[Route("index", ['GET', 'POST'])]
-    #[Middleware(new Auth(true))]
+    #[Route('/users', ['GET', 'POST'])]
+    #[Middleware(Auth::class)]
     public function index()
     {
         $this->user->get(1);
         // Controller logic here
     }
     
-    #[Route("show/{:any}/{:num:optional}")]
-    public function show(string $str, int|float $id)
+    #[Route('/users/{id:\\d+}', ['GET'])]
+    public function show(int $id)
     {
         // Controller logic here
     }
@@ -542,118 +607,262 @@ $return = $db->delete($id);
 
 ##### Create a Table
 
-Inside the app/models folder, create a class that will represent your database table as in the example below:
+Inside the `App/Models` folder, create a class that describes your table. The directory is
+scanned recursively, so `App/Models/Billing/Invoice.php` is `App\Models\Billing\Invoice`.
 
 ```php
 <?php
+
 namespace App\Models;
 
+use App\Models\Generated\StateTable;
 use Diogodg\Neoorm\Abstract\Model;
+use Diogodg\Neoorm\Migrations\Col;
 use Diogodg\Neoorm\Migrations\Table;
-use Diogodg\Neoorm\Migrations\Column;
 
-class State extends Model {
-    //mandatory parameter that will define the table name in the database
+/**
+ * The annotation is what gives `State::ref()` its concrete type. It is a comment, not a
+ * `use`: a `use` of something under Generated/ would make the model fatal when the
+ * directory is missing — and `model:types` has to READ the models to create it.
+ *
+ * @extends Model<StateTable>
+ */
+class State extends Model
+{
+    // Mandatory: the table name in the database.
     public const table = "state";
 
-    //mandatory to be in this way
-    public function __construct() {
-        parent::__construct(self::table);
+    // Describes the table. Columns are a map of `name => Col`, so the name is the key
+    // and the type is a factory instead of a free-form string.
+    //
+    // `Col::id()` is an INT primary key with auto increment — the first line of almost
+    // every model.
+    public static function table(): Table
+    {
+        return Table::make(self::table, comment: "State table")
+            ->columns([
+                'id'      => Col::id()->comment("State ID"),
+                'name'    => Col::varchar(120)->notNull()->comment("State name"),
+                'uf'      => Col::char(2)->notNull()->comment("UF name"),
+                'country' => Col::int()->notNull()->references(Country::class)->comment("Country of the state"),
+                'ibge'    => Col::int()->unique()->comment("IBGE id of the state"),
+                'ddd'     => Col::varchar(50)->comment("DDDs separated by , of the UF"),
+            ]);
     }
-
-    //method responsible for creating the table
-    public static function table(){
-        return (new Table(self::table,comment:"State table"))
-                ->addColumn((new Column("id","INT"))->isPrimary()->setComment("City ID"))
-                ->addColumn((new Column("name","VARCHAR",120))->isNotNull()->setComment("State name"))
-                ->addColumn((new Column("uf","VARCHAR",2))->isNotNull()->setComment("UF name"))
-                ->addColumn((new Column("country","INT"))->isNotNull()->setComment("country id of the state"))
-                ->addForeignKey(Country::table,column:"country")
-                ->addColumn((new Column("ibge","INT"))->isUnique()->setComment("IBGE id of the state"))
-                ->addColumn((new Column("ddd","VARCHAR",50))->setComment("DDDs separated by , of the UF"));
-    }
-
-    //method responsible for inserting initial data in the table 
-    public static function seed(){
-        $object = new self;
-        if(!$object->addLimit(1)->selectColumns("id")){
-            $object->name = "Acre";
-            $object->uf = "AC";
-            $object->country = 1;
-            $object->ibge = 12;
-            $object->ddd = "68";
-            $object->store();
-
-            $object->name = "Alagoas";
-            $object->uf = "AL";
-            $object->country = 1;
-            $object->ibge = 27;
-            $object->ddd = "82";
-            $object->store();
-
-            $object->name = "Amapá";
-            $object->uf = "AP";
-            $object->country = 1;
-            $object->ibge = 16;
-            $object->ddd = "96";
-            $object->store();
-
-            $object->name = "Amazonas";
-            $object->uf = "AM";
-            $object->country = 1;
-            $object->ibge = 13;
-            $object->ddd = "92,97";
-            $object->store();
-      }
-  }
 }
 ```
 
-After creating all classes
+Describing a table is an **in-memory** operation: `table()` opens no connection and runs
+no DDL.
 
-just call the following command
+Column modifiers chain: `notNull() nullable() primary() unique() autoIncrement()
+unsigned() index() default($v) defaultRaw($sql) defaultNull() comment($t) collation($c)
+references(Other::class)`. What does not fit in a single column goes on the table:
+`primary([...])`, `unique($name, [...])`, `index($name, [...])`, `check($expr)`,
+`foreignKey($table, [...], [...])` for composite keys, and `timestamps()`.
 
-```bash
-php migrate
-```
+##### Seed a Table
 
-## Bundler
-
-```
-your-project/
-├── Resources/
-│   ├── Js/    # JS files for your project
-│   ├── Css/   # CSS files for your project
-```
-
-After placing the files in this folder
-just call the following command
-
-```bash
-php build
-```
-They will be compiled to the public folder
-
-```
-your-project/
-├── Config/
-│   ├── bundler.config.php    # Here you can configure which files will be compiled
-```
+Initial data lives in `App/Seeders`, one class per table — not inside the model. Schema and
+data change for different reasons and at a different pace.
 
 ```php
-<?php 
+<?php
 
-return [
-    "js" => [
-        "site" => ["htmx.min.js","swiper-bundle.min.js","zmain.js","aos.js"],
-        "admin" => ["htmx.min.js","bootstrap.bundle.min.js","chart.js","choices.min.js","zadmin.js"]
-    ],
-    "css" => [
-        "site" => ["all.min.css","swiper-bundle.min.css","tailwind.css","aos.css"],
-        "admin" => ["choices.min.css","bootstrap.min.css","all.min.css","zadmin.css"]
-    ]
-];
+namespace App\Seeders;
+
+use App\Models\Generated\Inserts\StateInsert;
+use App\Models\Generated\Tables;
+use App\Models\State;
+use Diogodg\Neoorm\Migrations\Seed\Seeder;
+use Diogodg\Neoorm\Query\Executor;
+
+final class StateSeeder extends Seeder
+{
+    public static function table(): string
+    {
+        return State::table;
+    }
+
+    public function run(Executor $db): void
+    {
+        // Seeders must be idempotent: `db:seed` can run again, and the runner keeps no
+        // record of what already ran.
+        if ($db->select()->from(Tables::state())->count() > 0) {
+            return;
+        }
+
+        $db->insert(Tables::state())
+            ->values(new StateInsert(name: "Acre", uf: "AC", country: 1, ibge: 12, ddd: "68"))
+            ->values(new StateInsert(name: "Alagoas", uf: "AL", country: 1, ibge: 27, ddd: "82"))
+            ->execute();
+    }
+}
 ```
+
+The executor arrives as a **parameter**, and it is the `Tx` of the transaction `db:seed`
+opened: if one seeder fails halfway, no partial data is left behind. The run **order comes
+from the foreign key graph**, not from the file name — the `state` seeder runs after the
+`country` one because the table depends on it.
+
+##### Query from the model
+
+```php
+$s = State::ref();                          // StateTable, typed columns
+$db->select()->from($s)->where(eq($s->ibge, 12))->one();
+```
+
+After creating all the classes, generate a migration and apply it:
+
+```bash
+php neof migration:generate initial   # writes Migrations/<dialect>/0000_initial.sql
+php neof migration:up                 # applies it
+php neof db:check                     # exits 0 when models, snapshot and DB agree
+```
+
+`migration:generate` **never opens a database connection** — it compares your models
+against the last committed snapshot and writes SQL you can read in code review before
+it touches any environment.
+
+From then on, every model change is one more numbered file:
+
+```bash
+php neof migration:generate add_slug
+php neof migration:up
+```
+
+Commit everything under `Migrations/`: the `.sql` files, `journal.json` and
+`meta/*.json` are source code. The snapshot is the differ's only input, so outside
+the repository two developers each generate a `0002` with different contents and the
+same number.
+
+In development, when you would rather not keep a file per experiment:
+
+```bash
+php neof db:push       # converge the database directly, writing no migration
+php neof db:reset      # drop, recreate, and apply every migration
+php neof db:seed       # populate
+```
+
+There are no `down` migrations, deliberately: an automatic `down` suggests a
+reversibility that does not exist — a `DROP COLUMN` undone recreates the column
+*empty*. In development you use `db:reset`; in production you migrate forward.
+
+## Assets (Vite)
+
+Assets are compiled by [Vite](https://vite.dev). You get module resolution,
+tree-shaking, code splitting, content-hashed filenames and Hot Module
+Replacement in development.
+
+```
+your-project/
+├── resources/
+│   ├── css/app.css   # CSS entrypoint (imports Tailwind)
+│   └── js/app.js     # JS entrypoint
+├── Config/
+│   └── vite.config.php   # Entrypoints the PHP side injects
+└── vite.config.js        # Vite itself: input, output, dev server
+```
+
+### The `{neof_vite}` placeholder
+
+Put it in the `<head>` of your layout template. It is the same mechanism as
+`{neof_csrf_token}`: the framework fills it in whenever the document declares
+it, and does nothing when it does not.
+
+```html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{TITULO}</title>
+  {neof_vite}
+</head>
+<body>
+  {CONTEUDO}
+</body>
+</html>
+```
+
+The placeholder is **case-sensitive**, and it expands to different markup
+depending on the mode:
+
+- **Development** — a `<script>` for the Vite client plus one tag per
+  entrypoint, all pointing at the dev server, with HMR.
+- **Production** — a `<link rel="stylesheet">` for each stylesheet, a
+  `<link rel="modulepreload">` for each imported chunk, and a
+  `<script type="module">` for each entrypoint, all with content-hashed names.
+
+Declare it once per document. A layout that also injects `{neof_vite}` into a
+sub-template would load the same modules twice.
+
+### Development
+
+```bash
+./vendor/bin/neof vite:dev     # or: npm run dev
+```
+
+This starts the dev server and writes a `hot` file at the project root, which is
+how PHP knows to point at it. Stopping the server removes the file.
+
+### Production
+
+```bash
+./vendor/bin/neof build        # or: npm run build
+```
+
+Output goes to `public/build/`. The command exits non-zero when the build fails,
+so `neof build && deploy` is safe.
+
+### Multiple entrypoints
+
+Add the entrypoint to **both** `vite.config.js` (`build.rollupOptions.input`)
+and `Config/vite.config.php` (`entrypoints`), then declare it on the layout of
+that area:
+
+```php
+namespace App\View\Layout;
+
+use NeoFramework\Core\Abstract\Layout;
+
+class Admin extends Layout
+{
+    protected array $viteEntrypoints = ['resources/css/admin.css', 'resources/js/admin.js'];
+
+    public function __construct()
+    {
+        $this->setTemplate('admin.html');
+    }
+}
+```
+
+A layout that declares nothing uses the list from `Config/vite.config.php`.
+
+### Tailwind
+
+Tailwind v4 ships enabled, through the `@tailwindcss/vite` plugin. Its entry is
+the `@import "tailwindcss";` at the top of `resources/css/app.css`. There is no
+separate build step and no standalone binary.
+
+### Deploy
+
+Run `npm ci && ./vendor/bin/neof build` in CI and publish `public/build/`, or
+commit the directory. Also make sure that `ENVIRONMENT=prod` and that no `hot`
+file is shipped — although the framework ignores it under `prod` anyway.
+
+If the application runs from a subdirectory, set `APP_URL`: without it, asset
+URLs resolve against the domain root and 404.
+
+### Troubleshooting
+
+| Symptom | Cause and fix |
+|---|---|
+| `Manifest do Vite não encontrado` | Assets were never built. Run `neof build`. |
+| `Entrada [...] não existe no manifest` | The entrypoint is missing from `build.rollupOptions.input` in `vite.config.js`, or the two config files disagree on the path. |
+| HMR does not connect | Check the browser console for a CSP violation, and `server.cors` in `vite.config.js`. |
+| Page points at `localhost:5173` in another environment | A stale `hot` file. Delete it (`rm hot`). |
+| Assets 404 under a subdirectory | Set `APP_URL` in `.env`. |
+| Browser blocks the dev server as mixed content | The page is `https` and the dev server is `http`. Use the same scheme, or set `server.https` in `vite.config.js`. |
 
 ## NeoFramework CLI Commands
 
@@ -704,50 +913,28 @@ class YourCommand extends Command
 }
 ```
 
-### Example: Database Migration Command
+### Built-in commands
 
-Below is an example of the built-in migration command that handles database schema updates:
+The migration commands ship with the framework — you do not write them. They are
+split by what they touch: `migration:*` changes files in your repository, `db:*`
+changes the live database.
 
-```php
-<?php 
-namespace App\Commands;
+| Command | Alias | What it does |
+|---|---|---|
+| `migration:generate [name]` | `mg` | writes a migration. Opens no connection |
+| `migration:up` | `mu` | applies what is pending |
+| `migration:status` | `ms` | shows applied, pending and inconsistent migrations |
+| `db:push` | `dp` | converges the database directly, no file (development) |
+| `db:pull` | `dl` | reads the database into a snapshot file |
+| `db:check` | `dc` | detects drift in three axes. **The CI gate** |
+| `db:seed` | `ds` | populates the database |
+| `db:reset` | `dr` | drops, recreates, applies everything (development) |
+| `model:phpdoc` | `mp` | rewrites the models' `@property` docblocks |
 
-use Ahc\Cli\Input\Command;
-use Ahc\Cli\Output\Color;
-use Diogodg\Neoorm\Migrations\GeneretePhpDoc;
-use Diogodg\Neoorm\Migrations\Migrate as MigrationsMigrate;
-use Exception;
-use NeoFramework\Core\Kernel;
+Exit codes are a contract: **0** success, **1** failure or drift, **2** nothing was
+done because a decision is missing from you (an ambiguous rename, a deletion to
+confirm).
 
-class Migrate extends Command
-{
-    public function __construct()
-    {   
-        parent::__construct("migrate", "Make migration of your database");
-        
-        $this->version("1.0")->option("-r --recreate", "Recreate your database");
-    }
-
-    public function execute(null|bool $recreate)
-    {
-        $color = new Color;
-        
-        try {
-            Kernel::loadEnv();
-            (new MigrationsMigrate)->execute(is_null($recreate));
-            
-            if(env("ENVIRONMENT") != "prod") {
-                (new GeneretePhpDoc)->execute();
-            }
-            
-            echo $color->green("Migration completed successfully!");
-        }
-        catch(Exception $e) {
-            echo $color->error($e->getMessage().PHP_EOL.$e->getTraceAsString());
-        }
-    }
-}
-```
 ### Usage
 
 To use CLI commands in your NeoFramework application:
@@ -762,14 +949,26 @@ php neof command-name [options]
 ### Examples:
 
 ```bash
-# Run database migration
-php neof migrate
+# Write a migration from your models
+php neof migration:generate add_slug
 
-# Run database migration with recreate option
-php neof migrate --recreate
+# Apply pending migrations
+php neof migration:up
+
+# Wipe and rebuild the development database, then seed it
+php neof db:reset --seed
+
+# Fail the build if models, snapshot and database disagree
+php neof db:check
 
 # Show help for a command
-php neof migrate -h
+php neof migration:up -h
+
+# Start the Vite dev server with HMR
+php neof vite:dev
+
+# Compile the assets for production
+php neof build
 
 # List all available commands
 php neof
@@ -873,6 +1072,9 @@ The framework uses environment variables for configuration. Configure your `.env
 FIRSTKEY = "key"
 SECONDKEY = "sec"
 ENVIRONMENT=dev
+# Only when the app is served from a subdirectory (https://host/app).
+# Leave unset at the domain root; APP_BASE_PATH wins over the SCRIPT_NAME guess.
+APP_BASE_PATH=
 DRIVER=pgsql
 DBHOST=postgres
 DBPORT=5432

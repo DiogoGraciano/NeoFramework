@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+/* A detecção automática do Tailwind v4 já varre o projeto respeitando o
+   .gitignore, mas declarar a fonte deixa explícito onde as classes moram e
+   evita surpresa quando alguém move os templates. */
+@source "../../App/View";

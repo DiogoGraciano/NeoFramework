@@ -30,6 +30,12 @@ DirectoryIndex index.php
   php_value mbstring.encoding_translation   0
 </IfModule>
 
+## Vite output. Filenames carry a content hash, so they can be cached forever.
+SetEnvIf Request_URI "^/build/" NEOF_IMMUTABLE
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=31536000, immutable" env=NEOF_IMMUTABLE
+</IfModule>
+
 ## GZip Compression.
 <IfModule mod_deflate.c>
   <IfModule mod_setenvif.c>
@@ -60,10 +66,15 @@ DirectoryIndex index.php
     # Update RewriteBase if the app is in a subdirectory.
     RewriteBase /
 
-    # Block access to "hidden" directories whose names begin with a period
-    RewriteCond %{SCRIPT_FILENAME} -d
-    RewriteCond %{SCRIPT_FILENAME} -f
-    RewriteRule "(^|/)\." - [F]
+    # Block access to "hidden" files and directories whose names begin with a
+    # period. The previous version tested SCRIPT_FILENAME for -d AND -f, which
+    # cannot both be true for the same path, so the rule never fired.
+    RewriteCond %{REQUEST_URI} "(^|/)\."
+    RewriteRule ^ - [F,L]
+
+    # The Vite manifest is read from disk by PHP. Serving it only exposes the
+    # source directory layout.
+    RewriteRule ^build/manifest\.json$ - [F,L]
 
     # Checks to see if the user is attempting to access a valid file,
     # such as an image or CSS document, if this isn't true it sends the

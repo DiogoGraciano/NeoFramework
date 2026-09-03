@@ -2,7 +2,19 @@
 Cache/*
 vendor/*
 Logs/*
+node_modules/*
+public/build/*
+hot
 public/assets/imagens/*
-public/assets/js/*
-public/assets/css/*
-tailwindcss
+
+# Credenciais. O `.env.example` é o arquivo versionado; o `.env` nunca.
+.env
+
+# Migrations/ NÃO entra aqui, de propósito.
+#
+# Os `.sql` numerados, o `journal.json` e os `meta/*.json` são CÓDIGO-FONTE, não
+# artefato de build. O snapshot é a única entrada do differ: fora do repositório,
+# dois desenvolvedores geram um `0002` cada um, com conteúdos diferentes e o mesmo
+# número — e o conflito só aparece quando o segundo tenta aplicar.
+#
+# Commite o diretório inteiro.
