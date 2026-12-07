@@ -25,7 +25,7 @@ RUN apk add --no-cache \
     && docker-php-ext-install pdo_pgsql pgsql \
     && docker-php-ext-install intl \
     # sockets: exigido pelo SDK do RoadRunner, que fala com o processo pai por socket
-    && docker-php-ext-install sockets exif \
+    && docker-php-ext-install sockets exif zip \
     && docker-php-ext-install pdo_mysql mysqli \
     # gd para o adapter de imagem opcional (packages/image)
     && docker-php-ext-configure gd --with-jpeg --with-webp --with-freetype \
@@ -44,6 +44,6 @@ RUN curl -sS https://getcomposer.org/installer | php -- --install-dir=/usr/local
 
 WORKDIR /var/www/html
 
-EXPOSE 80
+EXPOSE 9000
 
 CMD ["php-fpm"]

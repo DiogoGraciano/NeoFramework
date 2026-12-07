@@ -232,7 +232,7 @@ jobs:
 
       - name: Constrói a imagem PHP e os runtimes dependentes
         run: |
-          docker compose build php fpm
+          docker compose build php
           docker compose build roadrunner swoole
 
       - name: Sobe runtimes e infraestrutura real
@@ -287,8 +287,15 @@ jobs:
 
       - name: Valida a sintaxe do skeleton
         working-directory: skeleton
-        run: find App Config public -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+        run: |
+          find App Config public Tests -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+          php -l schedule.php
+          php -l neof
 
-      - name: Smoke test do CLI
+      - name: Smoke test do CLI e testes do skeleton
         working-directory: skeleton
-        run: php neof about --json
+        run: |
+          php neof about --json | php -r 'json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);'
+          php neof config:validate
+          php neof doctor --json | php -r 'json_decode(stream_get_contents(STDIN), true, 512, JSON_THROW_ON_ERROR);'
+          ./vendor/bin/phpunit

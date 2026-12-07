@@ -23,9 +23,10 @@ use Psr\Http\Message\ServerRequestInterface;
 final class SessionBridge
 {
     /** O formato que o PHP gera. Aceitar id arbitrário do cliente é vetor de fixação. */
-    private const ID = '/^[A-Za-z0-9,-]{22,256}$/';
+    private const ID = '/^[A-Za-z0-9,-]{22,256}$/D';
 
     private bool $hadIncomingId = false;
+    private bool $isHttps = false;
 
     public function open(ServerRequestInterface $request): void
     {
@@ -35,6 +36,10 @@ final class SessionBridge
         }
 
         $_COOKIE = $cookies;
+        $this->isHttps = strtolower($request->getUri()->getScheme()) === 'https'
+            || strtolower($request->getHeaderLine('X-Forwarded-Proto')) === 'https';
+
+        @ini_set('session.use_strict_mode', '1');
 
         $incoming = $cookies[session_name()] ?? null;
         $this->hadIncomingId = $incoming !== null && preg_match(self::ID, $incoming) === 1;
@@ -45,13 +50,48 @@ final class SessionBridge
 
     public function close(ResponseInterface $response): ResponseInterface
     {
-        if (session_status() !== PHP_SESSION_ACTIVE) return $response;
+        $name = (string) session_name();
+        $hadIncoming = $this->hadIncomingId;
+        $isHttps = $this->isHttps;
+        $config = SessionConfig::from(Config::repository());
+        $secure = $config->secure ?? $isHttps;
+
+        if (session_status() !== PHP_SESSION_ACTIVE) {
+            $this->cleanup();
+
+            // Se a sessão foi destruída (ex.: logout), envia cookie expirado ao cliente.
+            if ($hadIncoming && $name !== '') {
+                return $response->withAddedHeader('Set-Cookie', Cookie::expiring($name, '/', null, $secure)->toHeader());
+            }
+
+            return $response;
+        }
 
         $id = session_id();
-        $emit = !$this->hadIncomingId || ($_COOKIE[session_name()] ?? null) !== $id;
-        $name = session_name();
+        $emit = !$hadIncoming || ($_COOKIE[$name] ?? null) !== $id;
 
         session_write_close();
+        $this->cleanup();
+
+        if (!$emit || $id === false || $id === '') return $response;
+
+        $cookie = new Cookie(
+            $name,
+            $id,
+            secure: $secure,
+            httpOnly: $config->httpOnly,
+            sameSite: $config->sameSite,
+        );
+
+        return $response->withAddedHeader('Set-Cookie', $cookie->toHeader());
+    }
+
+    /** Limpa todo estado global de sessão/cookies mesmo quando a sessão não chegou a ficar ativa. */
+    public function cleanup(): void
+    {
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
 
         // Zerar é o ponto crítico: sem isto o worker mantém o id do cliente
         // anterior e a próxima requisição, de outra pessoa, abre a sessão dele.
@@ -59,18 +99,6 @@ final class SessionBridge
         $_COOKIE = [];
         session_id('');
         $this->hadIncomingId = false;
-
-        if (!$emit || $id === false || $id === '') return $response;
-
-        $config = SessionConfig::from(Config::repository());
-        $cookie = new Cookie(
-            (string) $name,
-            $id,
-            secure: $config->secure ?? false,
-            httpOnly: $config->httpOnly,
-            sameSite: $config->sameSite,
-        );
-
-        return $response->withAddedHeader('Set-Cookie', $cookie->toHeader());
+        $this->isHttps = false;
     }
 }

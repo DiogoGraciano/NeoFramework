@@ -19,14 +19,20 @@ final class OpenTelemetryMetricsExporter implements MetricsExporterInterface
     /** @var array<string,object> */
     private array $instruments = [];
 
-    public function __construct(private readonly MeterInterface $meter)
-    {
+    public function __construct(
+        private readonly MeterInterface $meter,
+        private readonly int $maxInstruments = 1000,
+    ) {
     }
 
     public function counter(string $name, int $value = 1, array $labels = []): void
     {
-        $this->instruments['c:' . $name] ??= $this->meter->createCounter($name);
-        $this->instruments['c:' . $name]->add($value, $labels);
+        if ($value < 0) {
+            throw new \InvalidArgumentException('Counter increment must be non-negative.');
+        }
+
+        $instrument = $this->instrument('c:' . $name, fn (): object => $this->meter->createCounter($name));
+        $instrument->add($value, $labels);
     }
 
     public function gauge(string $name, float $value, array $labels = []): void
@@ -34,13 +40,30 @@ final class OpenTelemetryMetricsExporter implements MetricsExporterInterface
         // O OTel só tem gauge assíncrono na API estável; um UpDownCounter com o
         // valor absoluto seria errado, porque ele soma. `createGauge` existe a
         // partir da 1.1 e é o instrumento correto para valor instantâneo.
-        $this->instruments['g:' . $name] ??= $this->meter->createGauge($name);
-        $this->instruments['g:' . $name]->record($value, $labels);
+        $instrument = $this->instrument('g:' . $name, fn (): object => $this->meter->createGauge($name));
+        $instrument->record($value, $labels);
     }
 
     public function histogram(string $name, float $value, array $labels = []): void
     {
-        $this->instruments['h:' . $name] ??= $this->meter->createHistogram($name);
-        $this->instruments['h:' . $name]->record($value, $labels);
+        $instrument = $this->instrument('h:' . $name, fn (): object => $this->meter->createHistogram($name));
+        $instrument->record($value, $labels);
+    }
+
+    /**
+     * @param callable():object $factory
+     */
+    private function instrument(string $key, callable $factory): object
+    {
+        if (isset($this->instruments[$key])) {
+            return $this->instruments[$key];
+        }
+
+        $instrument = $factory();
+        if (count($this->instruments) < $this->maxInstruments) {
+            $this->instruments[$key] = $instrument;
+        }
+
+        return $instrument;
     }
 }

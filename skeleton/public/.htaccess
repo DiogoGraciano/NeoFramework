@@ -20,16 +20,6 @@ ErrorDocument 404 /index.php
 # Set the default handler.
 DirectoryIndex index.php
 
-## Override PHP settings.
-<IfModule mod_php5.c>
-  php_value magic_quotes_gpc                0
-  php_value register_globals                0
-  php_value session.auto_start              0
-  php_value mbstring.http_input             pass
-  php_value mbstring.http_output            pass
-  php_value mbstring.encoding_translation   0
-</IfModule>
-
 ## Vite output. Filenames carry a content hash, so they can be cached forever.
 SetEnvIf Request_URI "^/build/" NEOF_IMMUTABLE
 <IfModule mod_headers.c>
@@ -81,5 +71,5 @@ SetEnvIf Request_URI "^/build/" NEOF_IMMUTABLE
     # request to the root index.php.
     RewriteCond %{REQUEST_FILENAME} !-f
     RewriteCond %{REQUEST_FILENAME} !-d
-    RewriteRule ^(.*)$ index.php?/$1 [L,QSL]
+    RewriteRule ^(.*)$ index.php?/$1 [L,QSA]
 </IfModule>

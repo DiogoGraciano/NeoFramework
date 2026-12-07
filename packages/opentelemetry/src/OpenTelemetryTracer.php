@@ -27,9 +27,8 @@ final readonly class OpenTelemetryTracer implements TracerInterface
         $builder = $this->tracer->spanBuilder($name);
         foreach ($attributes as $key => $value) $builder->setAttribute($key, $value);
 
-        // `startSpan` e não `activate`: ativar o span mexe no contexto global do
-        // OTel, e quem decide se este span deve virar o pai dos próximos é a
-        // aplicação, não o adapter.
-        return new OpenTelemetrySpan($builder->startSpan());
+        $span = $builder->startSpan();
+
+        return new OpenTelemetrySpan($span, $span->activate());
     }
 }

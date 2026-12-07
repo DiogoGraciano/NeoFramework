@@ -6,7 +6,7 @@
   "require": {
     "php": ">=8.4",
     "diogodg/neoframework": "^2.0",
-    "open-telemetry/api": "^1.0"
+    "open-telemetry/api": "^1.1"
   },
   "autoload": {
     "psr-4": {

@@ -7,13 +7,18 @@ namespace NeoFramework\OpenTelemetry;
 use NeoFramework\Core\Observability\SpanInterface;
 use OpenTelemetry\API\Trace\SpanInterface as OtelSpan;
 use OpenTelemetry\API\Trace\StatusCode;
+use OpenTelemetry\Context\ScopeInterface;
 use Throwable;
 
 /** Um span do OTel por trás do contrato do Core. */
-final readonly class OpenTelemetrySpan implements SpanInterface
+final class OpenTelemetrySpan implements SpanInterface
 {
-    public function __construct(private OtelSpan $span)
-    {
+    private bool $ended = false;
+
+    public function __construct(
+        private readonly OtelSpan $span,
+        private readonly ?ScopeInterface $scope = null,
+    ) {
     }
 
     public function setAttribute(string $key, string|int|float|bool $value): static
@@ -35,6 +40,15 @@ final readonly class OpenTelemetrySpan implements SpanInterface
 
     public function end(): void
     {
-        $this->span->end();
+        if ($this->ended) {
+            return;
+        }
+        $this->ended = true;
+
+        try {
+            $this->span->end();
+        } finally {
+            $this->scope?->detach();
+        }
     }
 }

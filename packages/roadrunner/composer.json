@@ -6,8 +6,9 @@
   "require": {
     "php": ">=8.4",
     "diogodg/neoframework": "^2.0",
-    "spiral/roadrunner-http": "^4.0",
-    "nyholm/psr7": "^1.8"
+    "nyholm/psr7": "^1.8",
+    "psr/http-message": "^2.0",
+    "spiral/roadrunner-http": "^4.0"
   },
   "autoload": {
     "psr-4": {

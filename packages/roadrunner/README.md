@@ -40,6 +40,7 @@ Use uma configuração `.rr.yaml` com `server.command: "php rr-worker.php"` e
 ao RoadRunner depois do lote, protegendo integrações legadas que ainda retêm
 memória.
 
-O pacote não adapta a sessão PHP baseada em superglobais. Para endpoints com
-sessão, use um bridge PSR-7/PSR-15 de sessão persistente até esse adapter ser
-fornecido; nunca compartilhe `$_SESSION` entre requests de RoadRunner.
+O `RoadRunnerWorker` já integra o `SessionBridge`, que transpõe os cookies PSR-7
+para a sessão PHP nativa, emite `Set-Cookie` (incluindo expiração no logout e flag
+`Secure` em HTTPS) e limpa `$_SESSION`, `$_COOKIE` e `session_id()` ao fim de cada
+requisição para impedir vazamento entre clientes.

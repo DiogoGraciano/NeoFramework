@@ -7,8 +7,8 @@ declare(strict_types=1);
  * Exemplo para autenticação:
  *
  * return [
- *     \NeoFramework\Core\Auth\UserProviderInterface::class => new App\Auth\UserProvider(),
- *     \NeoFramework\Core\Auth\TokenRepositoryInterface::class => new App\Auth\DatabaseTokenRepository(),
+ *     \NeoFramework\Core\Auth\UserProviderInterface::class => \DI\autowire(\App\Auth\UserProvider::class),
+ *     \NeoFramework\Core\Auth\TokenRepositoryInterface::class => \DI\autowire(\App\Auth\DatabaseTokenRepository::class),
  * ];
  */
 return [];

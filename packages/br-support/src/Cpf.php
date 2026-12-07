@@ -30,6 +30,16 @@ final class Cpf
 
     private static function digits(string|int $value): string
     {
-        return (string) preg_replace('/\D/', '', (string) $value);
+        if (is_int($value)) {
+            if ($value < 0) return '';
+
+            return str_pad((string) $value, 11, '0', STR_PAD_LEFT);
+        }
+
+        if (preg_match('/^[\d.\-\s]+$/D', $value) !== 1) {
+            return '';
+        }
+
+        return (string) preg_replace('/\D/', '', $value);
     }
 }

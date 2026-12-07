@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "458988ce9532706e994cb293ea3beef7",
+    "content-hash": "0c0cd77e46491273f53505d9ef01b424",
     "packages": [
         {
             "name": "adhocore/cli",
@@ -161,16 +161,18 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/core",
-                "reference": "7ffa00a8dea38affa06bba5814a5b7a26048c50b"
+                "reference": "8b709d5acf4e46e86143f4d7a174ee8a7d858c7e"
             },
             "require": {
                 "adhocore/cli": "^1.9",
                 "diogodg/neoorm": "^2.0",
-                "ext-exif": "*",
+                "ext-fileinfo": "*",
                 "ext-intl": "*",
                 "ext-json": "*",
                 "ext-mbstring": "*",
+                "ext-openssl": "*",
                 "ext-pdo": "*",
+                "ext-simplexml": "*",
                 "filp/whoops": "^2.17",
                 "guzzlehttp/guzzle": "^7.15.2",
                 "guzzlehttp/psr7": "^2.7",
@@ -190,18 +192,19 @@
                 "psr/log": "^3.0",
                 "respect/validation": "^2.4",
                 "symfony/cache": "^7.4.12",
-                "symfony/var-dumper": "^7.2",
                 "vlucas/phpdotenv": "^5.6"
             },
             "require-dev": {
                 "friendsofphp/php-cs-fixer": "^3.80",
                 "infection/infection": "^0.35.3",
                 "league/flysystem-aws-s3-v3": "^3.29",
+                "nyholm/psr7": "^1.8",
                 "open-telemetry/api": "^1.1",
                 "phpstan/phpstan": "^2.2.1",
                 "phpunit/phpunit": "^12.5.8",
                 "spiral/roadrunner-cli": "^2.6",
-                "spiral/roadrunner-http": "^4.0"
+                "spiral/roadrunner-http": "^4.0",
+                "symfony/var-dumper": "^7.2"
             },
             "suggest": {
                 "aws/aws-sdk-php": "Required for the S3 disk of FileStorage",
@@ -249,7 +252,7 @@
                     "@test"
                 ],
                 "test:coverage": [
-                    "php -d pcov.enabled=1 vendor/bin/phpunit --exclude-group runtime --coverage-xml=build/coverage/coverage-xml --log-junit=build/coverage/junit.xml",
+                    "php -d pcov.enabled=1 phpunit --exclude-group runtime --coverage-xml=build/coverage/coverage-xml --log-junit=build/coverage/junit.xml",
                     "php bin/coverage-check.php build/coverage/coverage-xml 90"
                 ],
                 "test:mutation": [
@@ -278,7 +281,7 @@
             "dist": {
                 "type": "path",
                 "url": "../packages/orm",
-                "reference": "40c4cde73ec6ecb154d8cad0ba501c6497d22584"
+                "reference": "7f14af27964d18f1f10dc5aaebc6c2b74c9ff200"
             },
             "require": {
                 "ext-json": "*",
@@ -348,7 +351,7 @@
                     "phpunit --configuration phpunit-mysql.xml --group regression"
                 ],
                 "test:coverage": [
-                    "php -d pcov.enabled=1 vendor/bin/phpunit --configuration phpunit.xml --testsuite unit --coverage-html build/coverage --coverage-clover build/clover.xml"
+                    "php -d pcov.enabled=1 phpunit --configuration phpunit.xml --testsuite unit --coverage-html build/coverage --coverage-clover build/clover.xml"
                 ],
                 "test:snapshots": [
                     "UPDATE_SNAPSHOTS=1 phpunit --configuration phpunit.xml --testsuite unit"
@@ -366,7 +369,7 @@
                     "email": "138625607+DiogoGraciano@users.noreply.github.com"
                 }
             ],
-            "description": "NeoORM é uma classe para mapeamento de um banco de dados Mysql/Pgsql",
+            "description": "ORM relacional, query builder tipado, schema e migrações para MySQL e PostgreSQL (PHP 8.4+)",
             "transport-options": {
                 "symlink": true,
                 "relative": true
@@ -3463,94 +3466,6 @@
             "published-time": "2026-11-04T11:25:31+00:00"
         },
         {
-            "name": "symfony/var-dumper",
-            "version": "v7.4.24",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/symfony/var-dumper.git",
-                "reference": "04112d9b77043f1ffb2d70d78aaf09c067c80079"
-            },
-            "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/symfony/var-dumper/zipball/04112d9b77043f1ffb2d70d78aaf09c067c80079",
-                "reference": "04112d9b77043f1ffb2d70d78aaf09c067c80079",
-                "shasum": ""
-            },
-            "require": {
-                "php": ">=8.2",
-                "symfony/deprecation-contracts": "^2.5|^3",
-                "symfony/polyfill-mbstring": "~1.0"
-            },
-            "conflict": {
-                "symfony/console": "<6.4"
-            },
-            "require-dev": {
-                "symfony/console": "^6.4|^7.0|^8.0",
-                "symfony/http-kernel": "^6.4|^7.0|^8.0",
-                "symfony/process": "^6.4|^7.0|^8.0",
-                "symfony/uid": "^6.4|^7.0|^8.0",
-                "twig/twig": "^3.12|^4.0"
-            },
-            "bin": [
-                "Resources/bin/var-dump-server"
-            ],
-            "type": "library",
-            "autoload": {
-                "files": [
-                    "Resources/functions/dump.php"
-                ],
-                "psr-4": {
-                    "Symfony\\Component\\VarDumper\\": ""
-                },
-                "exclude-from-classmap": [
-                    "/Tests/"
-                ]
-            },
-            "notification-url": "https://packagist.org/downloads/",
-            "license": [
-                "MIT"
-            ],
-            "authors": [
-                {
-                    "name": "Nicolas Grekas",
-                    "email": "p@tchwork.com"
-                },
-                {
-                    "name": "Symfony Community",
-                    "homepage": "https://symfony.com/contributors"
-                }
-            ],
-            "description": "Provides mechanisms for walking through any arbitrary PHP variable",
-            "homepage": "https://symfony.com",
-            "keywords": [
-                "debug",
-                "dump"
-            ],
-            "support": {
-                "source": "https://github.com/symfony/var-dumper/tree/v7.4.24"
-            },
-            "funding": [
-                {
-                    "url": "https://symfony.com/sponsor",
-                    "type": "custom"
-                },
-                {
-                    "url": "https://github.com/fabpot",
-                    "type": "github"
-                },
-                {
-                    "url": "https://github.com/nicolas-grekas",
-                    "type": "github"
-                },
-                {
-                    "url": "https://tidelift.com/funding/github/packagist/symfony/symfony",
-                    "type": "tidelift"
-                }
-            ],
-            "time": "2026-11-12T10:19:45+00:00",
-            "published-time": "2026-11-25T09:25:05+00:00"
-        },
-        {
             "name": "symfony/var-exporter",
             "version": "v8.2.0",
             "source": {
@@ -5411,6 +5326,94 @@
             ],
             "time": "2024-10-20T05:08:20+00:00",
             "published-time": "2024-10-20T05:09:39+00:00"
+        },
+        {
+            "name": "symfony/var-dumper",
+            "version": "v7.4.24",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/symfony/var-dumper.git",
+                "reference": "04112d9b77043f1ffb2d70d78aaf09c067c80079"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/symfony/var-dumper/zipball/04112d9b77043f1ffb2d70d78aaf09c067c80079",
+                "reference": "04112d9b77043f1ffb2d70d78aaf09c067c80079",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=8.2",
+                "symfony/deprecation-contracts": "^2.5|^3",
+                "symfony/polyfill-mbstring": "~1.0"
+            },
+            "conflict": {
+                "symfony/console": "<6.4"
+            },
+            "require-dev": {
+                "symfony/console": "^6.4|^7.0|^8.0",
+                "symfony/http-kernel": "^6.4|^7.0|^8.0",
+                "symfony/process": "^6.4|^7.0|^8.0",
+                "symfony/uid": "^6.4|^7.0|^8.0",
+                "twig/twig": "^3.12|^4.0"
+            },
+            "bin": [
+                "Resources/bin/var-dump-server"
+            ],
+            "type": "library",
+            "autoload": {
+                "files": [
+                    "Resources/functions/dump.php"
+                ],
+                "psr-4": {
+                    "Symfony\\Component\\VarDumper\\": ""
+                },
+                "exclude-from-classmap": [
+                    "/Tests/"
+                ]
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Nicolas Grekas",
+                    "email": "p@tchwork.com"
+                },
+                {
+                    "name": "Symfony Community",
+                    "homepage": "https://symfony.com/contributors"
+                }
+            ],
+            "description": "Provides mechanisms for walking through any arbitrary PHP variable",
+            "homepage": "https://symfony.com",
+            "keywords": [
+                "debug",
+                "dump"
+            ],
+            "support": {
+                "source": "https://github.com/symfony/var-dumper/tree/v7.4.24"
+            },
+            "funding": [
+                {
+                    "url": "https://symfony.com/sponsor",
+                    "type": "custom"
+                },
+                {
+                    "url": "https://github.com/fabpot",
+                    "type": "github"
+                },
+                {
+                    "url": "https://github.com/nicolas-grekas",
+                    "type": "github"
+                },
+                {
+                    "url": "https://tidelift.com/funding/github/packagist/symfony/symfony",
+                    "type": "tidelift"
+                }
+            ],
+            "time": "2026-11-12T10:19:45+00:00",
+            "published-time": "2026-11-25T09:25:05+00:00"
         },
         {
             "name": "theseer/tokenizer",

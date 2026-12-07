@@ -6,7 +6,7 @@ Adapter opcional de processamento de imagens para o NeoFramework Core.
 composer require neoframework/neoframework
 ```
 
-Requer a extensão PHP `ext-gd` habilitada.
+Requer as extensões PHP `ext-gd` (com suporte a WebP) e `ext-exif` habilitadas.
 
 `GdImageProcessor` aceita JPEG, PNG, GIF e WebP, corrige a orientação EXIF de
 JPEG, preserva a proporção ao limitar as dimensões e sempre reencoda como WebP.
