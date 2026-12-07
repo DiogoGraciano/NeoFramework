@@ -5,11 +5,33 @@ namespace NeoFramework\Core;
 
 use NeoFramework\Core\Config\AppConfig;
 use NeoFramework\Core\Config\HttpConfig;
+use NeoFramework\Core\Http\RequestScopeContext;
+use Psr\Http\Message\ServerRequestInterface;
 
 final class Url
 {
+    private static function currentRequest(): ?ServerRequestInterface
+    {
+        $request = RequestScopeContext::current()?->get(ServerRequestInterface::class);
+
+        return $request instanceof ServerRequestInterface ? $request : null;
+    }
+
+    /** @return array<string,mixed> */
+    private static function serverParams(): array
+    {
+        $params = self::currentRequest()?->getServerParams() ?? [];
+
+        return $params === [] ? $_SERVER : [...$_SERVER, ...$params];
+    }
+
     public static function getUriPath(): string
     {
+        $request = self::currentRequest();
+        if ($request !== null) {
+            return $request->getUri()->getPath() ?: '/';
+        }
+
         $uri = $_SERVER['REQUEST_URI'] ?? '';
 
         return $uri ? strtok($uri, '?') : '/';
@@ -64,24 +86,36 @@ final class Url
      */
     public static function isSecure(): bool
     {
-        $https = $_SERVER['HTTPS'] ?? '';
+        $request = self::currentRequest();
+        if ($request !== null && strtolower($request->getUri()->getScheme()) === 'https') {
+            return true;
+        }
+
+        $server = self::serverParams();
+        $https = $server['HTTPS'] ?? '';
 
         if (!empty($https) && strtolower((string) $https) !== 'off') {
             return true;
         }
 
-        if (($_SERVER['SERVER_PORT'] ?? null) == 443) {
+        if (($server['SERVER_PORT'] ?? null) == 443) {
             return true;
         }
 
         if (self::isFromTrustedProxy()) {
-            $proto = strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? ''));
+            $proto = strtolower($request !== null
+                ? $request->getHeaderLine('X-Forwarded-Proto')
+                : (string) ($server['HTTP_X_FORWARDED_PROTO'] ?? ''));
 
             if ($proto === 'https') {
                 return true;
             }
 
-            if (($_SERVER['HTTP_X_FORWARDED_PORT'] ?? null) == 443) {
+            $port = $request !== null
+                ? $request->getHeaderLine('X-Forwarded-Port')
+                : ($server['HTTP_X_FORWARDED_PORT'] ?? null);
+
+            if ($port == 443) {
                 return true;
             }
         }
@@ -100,9 +134,9 @@ final class Url
             return false;
         }
 
-        $remote = $_SERVER['REMOTE_ADDR'] ?? '';
+        $remote = self::serverParams()['REMOTE_ADDR'] ?? '';
 
-        return $remote !== '' && in_array($remote, $trusted, true);
+        return is_string($remote) && $remote !== '' && in_array($remote, $trusted, true);
     }
 
     /**
@@ -131,16 +165,18 @@ final class Url
      */
     private static function resolveHost(): string
     {
-        $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+        $request = self::currentRequest();
+        $server = self::serverParams();
+        $host = $request !== null
+            ? $request->getHeaderLine('Host')
+            : (string) ($server['HTTP_HOST'] ?? '');
         $trusted = HttpConfig::from(Config::repository())->trustedHosts;
 
-        if ($host !== '' && self::isValidHost($host)) {
-            if (!$trusted || in_array(strtolower($host), array_map('strtolower', $trusted), true)) {
-                return $host;
-            }
+        if ($host !== '' && self::isValidHost($host) && $trusted !== [] && in_array(strtolower($host), array_map('strtolower', $trusted), true)) {
+            return $host;
         }
 
-        $fallback = (string) ($_SERVER['SERVER_NAME'] ?? '');
+        $fallback = (string) ($server['SERVER_NAME'] ?? '');
 
         if ($fallback !== '' && self::isValidHost($fallback)) {
             return $fallback;
@@ -154,7 +190,7 @@ final class Url
      */
     private static function isValidHost(string $host): bool
     {
-        return (bool) preg_match('/^[a-zA-Z0-9\-._]+(:\d{1,5})?$/', $host);
+        return (bool) preg_match('/^[a-zA-Z0-9\-._]+(:\d{1,5})?$/D', $host);
     }
 
     public static function getUrlCompleta()

@@ -11,8 +11,14 @@ class File extends \SplFileObject
     public function getMimeType():string
     {
         $finfo = new finfo(FILEINFO_MIME_TYPE);
+        $path = $this->getRealPath();
+        if ($path === false) {
+            return 'application/octet-stream';
+        }
 
-        return $finfo->file($this->getRealPath());
+        $mime = $finfo->file($path);
+
+        return is_string($mime) ? $mime : 'application/octet-stream';
     }
 
     public function save(?string $name = null,string $folder = "public/assets",FileStorageDisk $disk = FileStorageDisk::LOCAL):bool

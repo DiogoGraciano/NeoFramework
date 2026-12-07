@@ -20,9 +20,10 @@ final readonly class FrankenPhpWorker
      * superglobais antes de cada chamada e o Application encerra seu ciclo no
      * finally, inclusive quando uma action lança uma exceção.
      */
-    public function run(int $maxRequests = 0): void
+    public function run(int $maxRequests = 0, int $gcEvery = 100): void
     {
         if ($maxRequests < 0) throw new \InvalidArgumentException('maxRequests cannot be negative.');
+        if ($gcEvery < 1) throw new \InvalidArgumentException('gcEvery must be positive.');
         if (!function_exists('frankenphp_handle_request')) {
             throw new \LogicException('The FrankenPHP worker API is unavailable. Run this script under FrankenPHP worker mode.');
         }
@@ -54,7 +55,9 @@ final readonly class FrankenPhpWorker
 
         for ($handled = 0; $maxRequests === 0 || $handled < $maxRequests; $handled++) {
             $keepRunning = call_user_func('frankenphp_handle_request', $handler);
-            gc_collect_cycles();
+            if ((($handled + 1) % $gcEvery) === 0) {
+                gc_collect_cycles();
+            }
             if ($keepRunning !== true) break;
         }
     }

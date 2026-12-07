@@ -7,6 +7,10 @@ use Ahc\Cli\Input\Command;
 use NeoFramework\Core\Config\ConfigRepository;
 use NeoFramework\Core\Runtime\RuntimeDoctor;
 
+/**
+ * @property-read bool|null $runtime
+ * @property-read bool|null $json
+ */
 final class Doctor extends Command
 {
     public function __construct()
@@ -18,12 +22,12 @@ final class Doctor extends Command
 
     public function execute(): int
     {
-        if (!$this->runtime) {
-            fwrite(STDERR, "Use doctor --runtime to run persistent-runtime checks.\n");
-            return ExitCode::NEEDS_DECISION;
-        }
+        $root = \NeoFramework\Core\Support\ProjectRoot::path();
+        $config = ConfigRepository::fromRoot($root);
+        $checks = $this->runtime
+            ? RuntimeDoctor::inspect($config, $root)
+            : RuntimeDoctor::inspectEnvironment($config, $root);
 
-        $checks = RuntimeDoctor::inspect(ConfigRepository::fromRoot(), \NeoFramework\Core\Support\ProjectRoot::path());
         if ($this->json) {
             echo json_encode($checks, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . PHP_EOL;
         } else {

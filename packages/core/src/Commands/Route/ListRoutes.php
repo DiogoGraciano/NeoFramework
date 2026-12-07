@@ -16,6 +16,10 @@ use Throwable;
  * Existe porque o roteamento por atributo espalha a definição das rotas por
  * todos os controllers: sem um comando, a única forma de saber o que está
  * registrado é ler o código inteiro.
+ *
+ * @property-read bool|null $json
+ * @property-read string|null $method
+ * @property-read string|null $path
  */
 class ListRoutes extends Command
 {

@@ -24,7 +24,8 @@ final readonly class RateLimitMiddleware implements MiddlewareInterface
 
         $policy = $this->policies->resolve($route->rateLimit);
         $key = $policy->key->valueFor($request);
-        $result = $this->limiter->attempt('route:' . ($route->name ?? $route->path) . ':' . $key, $policy->limit, $policy->window);
+        $routeIdentifier = $route->name ?? (strtoupper($request->getMethod()) . ':' . $route->path);
+        $result = $this->limiter->attempt('route:' . $routeIdentifier . ':' . $key, $policy->limit, $policy->window);
         $headers = [
             'RateLimit-Limit' => (string) $result->limit,
             'RateLimit-Remaining' => (string) $result->remaining,

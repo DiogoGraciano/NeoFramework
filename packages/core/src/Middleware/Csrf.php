@@ -19,8 +19,21 @@ final class Csrf implements MiddlewareInterface
     {
         $route = $request->getAttribute(RequestAttributes::ROUTE);
         if (!$route?->csrf || in_array(strtoupper($request->getMethod()), self::SAFE, true)) return $handler->handle($request);
-        $token = $request instanceof Request ? $request->getCsrfToken() : $request->getHeaderLine('X-CSRF-TOKEN');
+        $token = $request instanceof Request ? $request->getCsrfToken() : self::extractToken($request);
         if (!Session::validateCsrfToken($token !== '' ? $token : null)) return (new Response(403))->text('Invalid or missing CSRF token.', 403);
         return $handler->handle($request);
+    }
+
+    private static function extractToken(ServerRequestInterface $request): string
+    {
+        $header = $request->getHeaderLine('X-CSRF-TOKEN');
+        if ($header !== '') return $header;
+
+        $body = $request->getParsedBody();
+        if (is_array($body) && isset($body['CSRF_TOKEN']) && is_string($body['CSRF_TOKEN'])) {
+            return $body['CSRF_TOKEN'];
+        }
+
+        return '';
     }
 }

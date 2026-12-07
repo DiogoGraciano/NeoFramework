@@ -19,7 +19,7 @@ final class Defaults
             'logging' => ['channel' => 'system', 'level' => 'debug', 'format' => 'line', 'stream' => 'file', 'path' => 'Logs/system.log'],
             'queue' => ['driver' => 'files', 'files' => ['path' => sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'neoframework_jobs', 'default_ttl' => 86400, 'lock_ttl' => 60], 'redis' => ['host' => '', 'port' => 6379, 'password' => '', 'prefix' => 'neoframework:jobs:']],
             'database' => ['driver' => ''],
-            'template' => ['cache' => true],
+            'template' => ['cache' => true, 'auto_escape' => false],
             'vite' => ['enabled_in_production' => false],
             'mail' => ['host' => '', 'port' => 0, 'username' => '', 'password' => '', 'encryption' => '', 'from_address' => '', 'from_name' => 'Site'],
             'crypto' => ['encryption_key' => '', 'authentication_key' => ''],
@@ -29,7 +29,20 @@ final class Defaults
             // O bloqueio de força bruta é ligado por padrão. Deixá-lo desligado
             // faria a proteção depender de o projeto lembrar de configurá-la, que
             // é exatamente o que não acontece.
-            'auth' => ['login_throttle' => ['limit' => 5, 'window' => 900]],
+            'auth' => [
+                'login_throttle' => ['limit' => 5, 'window' => 900],
+                'tokens' => ['driver' => 'memory', 'table' => 'auth_access_tokens'],
+                'jwt' => [
+                    'enabled' => false,
+                    'secret' => '',
+                    'algorithm' => 'HS256',
+                    'issuer' => null,
+                    'audience' => null,
+                    'ttl' => 3600,
+                    'leeway' => 0,
+                    'stateless' => false,
+                ],
+            ],
         ];
     }
 }

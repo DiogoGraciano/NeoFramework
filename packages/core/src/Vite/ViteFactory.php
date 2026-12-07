@@ -23,11 +23,23 @@ final class ViteFactory
 
     public static function fromRoot(string $root): Vite
     {
-        $configFile = rtrim($root, '/\\') . DIRECTORY_SEPARATOR . 'Config' . DIRECTORY_SEPARATOR . 'vite.config.php';
-        $config = is_file($configFile) ? include $configFile : [];
+        $normalizedRoot = rtrim($root, '/\\');
+        $config = [];
 
-        if (!is_array($config)) {
-            throw new InvalidArgumentException("Vite configuration in {$configFile} must return an array.");
+        if ($normalizedRoot === rtrim(ProjectRoot::path(), '/\\')) {
+            $fromRepo = \NeoFramework\Core\Config::get('vite', []);
+            if (is_array($fromRepo)) {
+                $config = $fromRepo;
+            }
+        }
+
+        $configFile = $normalizedRoot . DIRECTORY_SEPARATOR . 'Config' . DIRECTORY_SEPARATOR . 'vite.config.php';
+        if ($config === [] || !isset($config['entrypoints'])) {
+            $fileConfig = is_file($configFile) ? include $configFile : [];
+            if (!is_array($fileConfig)) {
+                throw new InvalidArgumentException("Vite configuration in {$configFile} must return an array.");
+            }
+            $config = [...$fileConfig, ...$config];
         }
 
         $entrypoints = $config['entrypoints'] ?? self::DEFAULT_ENTRYPOINTS;

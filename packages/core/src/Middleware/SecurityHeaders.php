@@ -21,6 +21,10 @@ class SecurityHeaders implements MiddlewareInterface
     public function __construct(array $config = [], bool $viteCspRelax = true)
     {
         $this->viteCspRelax = $viteCspRelax;
+        $normalized = [];
+        foreach ($config as $header => $value) {
+            $normalized[strtolower((string) $header)] = $value;
+        }
         $this->config = array_merge([
             'x-frame-options' => 'SAMEORIGIN',
             'x-content-type-options' => 'nosniff',
@@ -31,12 +35,13 @@ class SecurityHeaders implements MiddlewareInterface
             'content-security-policy' => "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'self'; form-action 'self'",
             'permissions-policy' => "geolocation=(),microphone=(),camera=()",
             'strict-transport-security' => "max-age=31536000; includeSubDomains",
-        ], $config);
+        ], $normalized);
     }
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
         $response = $handler->handle($request);
+        $isHttps = strtolower($request->getUri()->getScheme()) === 'https' || Url::isSecure();
 
         foreach ($this->config as $header => $value) {
             if (!$value) {
@@ -45,7 +50,7 @@ class SecurityHeaders implements MiddlewareInterface
 
             // HSTS sobre HTTP é ignorado pelo navegador e só serve para
             // confundir quem inspeciona a resposta.
-            if ($header === 'strict-transport-security' && !Url::isSecure()) {
+            if ($header === 'strict-transport-security' && !$isHttps) {
                 continue;
             }
 

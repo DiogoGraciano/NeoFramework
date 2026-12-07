@@ -82,7 +82,7 @@ final class Request extends ServerRequest
 
     public function getCsrfToken(): ?string
     {
-        $token = $this->post('CSRF_TOKEN') ?? $this->get('CSRF_TOKEN') ?? $this->headerLine('X-CSRF-TOKEN');
+        $token = $this->post('CSRF_TOKEN') ?? $this->headerLine('X-CSRF-TOKEN');
         return is_string($token) ? $token : null;
     }
 
@@ -107,7 +107,16 @@ final class Request extends ServerRequest
         return $this->withHeader('Content-Type', 'application/xml')->withBody(Utils::streamFor($xml->asXML() ?: ''));
     }
     public function getBodyAsJson(bool $asArray = false): mixed { return json_decode($this->bodyString(), $asArray); }
-    public function getBodyAsXml(): SimpleXMLElement|false { return simplexml_load_string($this->bodyString()); }
+    public function getBodyAsXml(): SimpleXMLElement|false
+    {
+        $previous = libxml_use_internal_errors(true);
+        try {
+            return simplexml_load_string($this->bodyString());
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+    }
     public function contentType(): string { return $this->getHeaderLine('Content-Type'); }
 
     public function all(): array

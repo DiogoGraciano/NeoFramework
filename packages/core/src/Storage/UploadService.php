@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace NeoFramework\Core\Storage;
 
+use GuzzleHttp\Psr7\Utils;
 use InvalidArgumentException;
 use NeoFramework\Core\Enums\FileStorageType;
 use NeoFramework\Core\Support\Id;
@@ -19,6 +20,7 @@ final class UploadService
         private readonly UploadValidator $validator,
         private readonly FilePersister $persister,
         private readonly UploadScannerInterface $scanner = new NullUploadScanner(),
+        private readonly ?ImageProcessorInterface $imageProcessor = null,
     ) {
     }
 
@@ -27,27 +29,48 @@ final class UploadService
      *
      * @throws UploadRejectedException quando o cliente errou
      */
-    public function storeUploadedFile(UploadedFileInterface $file, string $directory, UploadRules $rules): StoredFile
-    {
+    public function storeUploadedFile(
+        UploadedFileInterface $file,
+        string $directory,
+        UploadRules $rules,
+        ?int $maxWidth = null,
+        ?int $maxHeight = null,
+    ): StoredFile {
         if ($file->getError() !== UPLOAD_ERR_OK) throw new UploadRejectedException(self::errorMessage($file->getError()));
 
         $temporary = UploadedFileReader::toTemporaryFile($file->getStream(), $rules->maxBytes);
+        $processedPath = null;
 
         try {
             $extension = $this->validator->extensionForDetectedType($temporary['path'], $rules);
             $mimeType = $this->validator->detect($temporary['path']);
+            $sourcePath = $temporary['path'];
+            $size = $temporary['size'];
 
             // Roda sobre o temporário e antes da gravação: um veredito negativo
             // significa que nada chegou a ser publicado.
-            $this->scanner->scan($temporary['path'], $mimeType);
+            $this->scanner->scan($sourcePath, $mimeType);
 
-            $storagePath = Path::normalizeRelative($directory) . DIRECTORY_SEPARATOR . $this->storedName($file->getClientFilename() ?? '', $extension);
+            if ($this->imageProcessor !== null && $maxWidth !== null && $maxHeight !== null && $this->imageProcessor->supports($mimeType)) {
+                $stream = $this->imageProcessor->process(Utils::streamFor(Utils::tryFopen($sourcePath, 'rb')), $maxWidth, $maxHeight);
+                $processed = UploadedFileReader::toTemporaryFile($stream, $rules->maxBytes);
+                $processedPath = $processed['path'];
+                $sourcePath = $processedPath;
+                $size = $processed['size'];
+                $mimeType = $this->validator->detect($sourcePath);
+                $extension = $mimeType === 'image/webp' ? 'webp' : $extension;
+            }
 
-            $path = $this->persistStream($temporary['path'], $storagePath);
+            $storagePath = Path::normalizeRelative($directory) . '/' . $this->storedName($file->getClientFilename() ?? '', $extension);
 
-            return new StoredFile($path, $storagePath, $temporary['size'], $mimeType);
+            $path = $this->persistStream($sourcePath, $storagePath);
+
+            return new StoredFile($path, $storagePath, $size, $mimeType);
         } finally {
             @unlink($temporary['path']);
+            if ($processedPath !== null) {
+                @unlink($processedPath);
+            }
         }
     }
 
@@ -88,6 +111,8 @@ final class UploadService
         if ($error !== null) {
             throw new InvalidArgumentException($error);
         }
+
+        $this->scanner->scan($source, $this->validator->detect($source));
 
         $contents = file_get_contents($source);
         if ($contents === false) {

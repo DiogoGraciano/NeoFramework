@@ -6,6 +6,7 @@ namespace NeoFramework\Core\Commands\Config;
 use Ahc\Cli\Input\Command;
 use NeoFramework\Core\Config\ConfigRepository;
 
+/** @property-read bool|null $json */
 final class ListConfig extends Command
 {
     public function __construct()
@@ -31,10 +32,15 @@ final class ListConfig extends Command
     public static function redact(array $items): array
     {
         foreach ($items as $key => $value) {
-            if (preg_match('/(secret|password|token|key|credential)/i', (string) $key)) {
-                $items[$key] = '[redacted]';
-            } elseif (is_array($value)) {
+            $name = (string) $key;
+            if (is_array($value)) {
                 $items[$key] = self::redact($value);
+            } elseif (
+                $name !== 'allow_credentials'
+                && $name !== 'key'
+                && preg_match('/(secret|password|token|api[_-]?key|encryption_key|authentication_key|private_key|access_key|credential)/i', $name)
+            ) {
+                $items[$key] = '[redacted]';
             }
         }
         return $items;

@@ -119,7 +119,7 @@ class Files implements Client
 
      private function getFailedPath(string $queue): string
     {
-        return $this->storagePath . DIRECTORY_SEPARATOR . 'failed' . DIRECTORY_SEPARATOR . $queue;
+        return $this->storagePath . DIRECTORY_SEPARATOR . 'failed' . DIRECTORY_SEPARATOR . $this->sanitizeQueue($queue);
     }
 
     /**

@@ -122,6 +122,13 @@ final class Cache {
         return $cache->deleteItem($key);
     }
 
+    public function clear(): bool
+    {
+        $cache = self::load();
+        if (!$cache instanceof CacheItemPoolInterface) throw new \LogicException('Configured cache does not expose PSR-6 items.');
+        return $cache->clear();
+    }
+
     public static function __callStatic($name, $arguments): mixed
     {
         return self::load()->$name(...$arguments);

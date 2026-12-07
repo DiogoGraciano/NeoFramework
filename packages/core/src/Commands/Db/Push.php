@@ -37,7 +37,7 @@ class Push extends Command
             ->option('--no-types', 'Skip regenerating the typed model classes');
     }
 
-    public function execute(?bool $force, ?bool $dryRun, ?bool $noTypes): int
+    public function execute(?bool $force = false, ?bool $dryRun = false, ?bool $types = true): int
     {
         try {
             $context = $this->context();
@@ -49,7 +49,7 @@ class Push extends Command
             // como recusar — mas continuam automáticas em desenvolvimento porque schema
             // aplicado e tipos velhos é autocompletar mentindo, e ninguém lembra de rodar um
             // comando para isso.
-            if (!$dryRun && !$noTypes && !$context->isProduction()) {
+            if (!$dryRun && $types !== false && !$context->isProduction()) {
                 $loader = new ModelSchemaLoader(Config::getPathModel(), Config::getModelNamespace());
                 $files = (new Generator(Config::getGeneratedNamespace()))->generate($loader->load());
                 $report = (new FileSystemWriter(Config::getPathGenerated()))->write($files);

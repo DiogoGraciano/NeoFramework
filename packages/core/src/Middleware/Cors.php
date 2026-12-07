@@ -39,7 +39,13 @@ class Cors implements MiddlewareInterface
 
     public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
     {
-        $response = strtoupper($request->getMethod()) === 'OPTIONS' ? new Response(204) : $handler->handle($request);
+        $origin = $request->getHeaderLine('Origin');
+        if (strtoupper($request->getMethod()) === 'OPTIONS' && $origin !== '') {
+            return $this->addCorsHeaders(new Response(204), $request);
+        }
+
+        $response = $handler->handle($request);
+
         return $this->addCorsHeaders($response, $request);
     }
 
@@ -47,14 +53,16 @@ class Cors implements MiddlewareInterface
     {
         $origin = $request->getHeaderLine('Origin') ?: null;
 
-        // Sem Origin não é uma requisição cross-origin; não há o que liberar.
-        if ($origin && $this->isOriginAllowed($origin)) {
-            if (in_array('*', $this->config['allowed_origins'], true)) {
-                $response = $response->withHeader('Access-Control-Allow-Origin', '*');
-            } else {
-                // Só chega aqui quando a origin consta da allowlist.
-                $response = $response->withHeader('Access-Control-Allow-Origin', $origin);
-            }
+        // Sem Origin ou Origin não permitida: não libera headers CORS.
+        if (!$origin || !$this->isOriginAllowed($origin)) {
+            return $response->withAddedHeader('Vary', 'Origin');
+        }
+
+        if (in_array('*', $this->config['allowed_origins'], true)) {
+            $response = $response->withHeader('Access-Control-Allow-Origin', '*');
+        } else {
+            // Só chega aqui quando a origin consta da allowlist.
+            $response = $response->withHeader('Access-Control-Allow-Origin', $origin);
         }
 
         $response = $response->withHeader('Access-Control-Allow-Methods', implode(', ', $this->config['allowed_methods']));

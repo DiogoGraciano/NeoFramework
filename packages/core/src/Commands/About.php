@@ -9,6 +9,7 @@ use NeoFramework\Core\Config\CacheConfig;
 use NeoFramework\Core\Config\ConfigRepository;
 use NeoFramework\Core\Config\LoggingConfig;
 
+/** @property-read bool|null $json */
 final class About extends Command
 {
     public function __construct()

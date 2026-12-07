@@ -7,6 +7,7 @@ use Ahc\Cli\Input\Command;
 use NeoFramework\Core\Auth\PolicyRegistry;
 use NeoFramework\Core\Container;
 
+/** @property-read bool|null $json */
 final class ListPolicies extends Command
 {
     public function __construct()

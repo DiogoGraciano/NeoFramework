@@ -104,6 +104,11 @@ final class Session
      */
     public static function destroy():bool
     {
+        $scope = RequestScopeContext::current();
+        if ($scope !== null) {
+            $scope->set('neoframework.session', []);
+        }
+
         if (session_status() !== PHP_SESSION_ACTIVE) {
             return false;
         }
@@ -121,7 +126,7 @@ final class Session
                     'domain' => $params["domain"],
                     'secure' => $params["secure"],
                     'httponly' => $params["httponly"],
-                    'samesite' => $params["samesite"] ?: 'Lax',
+                    'samesite' => $params["samesite"],
                 ]
             );
         }
@@ -134,6 +139,9 @@ final class Session
         $scope = RequestScopeContext::current();
         if ($scope !== null) {
             $data = $scope->get('neoframework.session', []);
+            if (!is_array($data)) {
+                $data = [];
+            }
             $data["neof_" . $nome] = $valor;
             $scope->set('neoframework.session', $data);
             return;
@@ -154,7 +162,7 @@ final class Session
             $data = $scope->get('neoframework.session', []);
             return is_array($data) ? ($data["neof_" . $nome] ?? null) : null;
         }
-        if (!isset($_SESSION) || !is_array($_SESSION)) {
+        if (!isset($_SESSION)) {
             return null;
         }
 

@@ -45,6 +45,8 @@ final class ConditionalRequest
 
     private static function normalize(string $etag): string
     {
-        return ltrim(trim($etag), 'W/');
+        $etag = trim($etag);
+
+        return str_starts_with($etag, 'W/') ? substr($etag, 2) : $etag;
     }
 }

@@ -11,11 +11,33 @@ use Psr\Http\Message\ServerRequestInterface;
 
 final readonly class SessionGuard implements GuardInterface, AuthenticatorInterface
 {
-    public function __construct(private UserProviderInterface $users, private string $guardName = 'session') {}
+    public function __construct(
+        private UserProviderInterface $users,
+        private string $guardName = 'session',
+        private ?LoginThrottle $throttle = null,
+    ) {}
 
     public function name(): string
     {
         return $this->guardName;
+    }
+
+    /**
+     * Verifica credenciais passando pelo LoginThrottle (quando configurado) e efetua login.
+     *
+     * @param callable():?IdentityInterface $verify
+     */
+    public function attempt(string $identifier, ServerRequestInterface $request, callable $verify): ?IdentityInterface
+    {
+        $identity = $this->throttle !== null
+            ? $this->throttle->attempt($identifier, $request, $verify)
+            : $verify();
+
+        if ($identity !== null) {
+            $this->login($identity);
+        }
+
+        return $identity;
     }
 
     public function authenticate(ServerRequestInterface $request): ?IdentityInterface

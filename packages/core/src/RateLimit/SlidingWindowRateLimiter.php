@@ -24,12 +24,19 @@ final readonly class SlidingWindowRateLimiter implements RateLimiterInterface
         $elapsed = $now - $currentStart;
 
         $previous = $this->store->read($key . ':' . $currentStart);
+        $currentKey = $key . ':' . $resetAt;
+        $currentBefore = $this->store->read($currentKey);
+        $weight = ($window - $elapsed) / $window;
+        $weightedPrevious = (int) ceil($previous * $weight);
+
+        if ($weightedPrevious + $currentBefore >= $limit) {
+            return new RateLimitResult(false, $limit, 0, $resetAt, max(1, $resetAt - $now));
+        }
+
         // A janela anterior precisa sobreviver a janela inteira seguinte para
         // ainda poder ser ponderada aqui.
-        $current = $this->store->increment($key . ':' . $resetAt, $resetAt + $window);
-
-        $weight = ($window - $elapsed) / $window;
-        $estimated = (int) ceil($previous * $weight) + $current;
+        $current = $this->store->increment($currentKey, $resetAt + $window);
+        $estimated = $weightedPrevious + $current;
 
         return new RateLimitResult($estimated <= $limit, $limit, max(0, $limit - $estimated), $resetAt, max(1, $resetAt - $now));
     }

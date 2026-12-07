@@ -23,7 +23,9 @@ final class FilePersister
 
     private function publicPath(string $storagePath): string
     {
-        return DIRECTORY_SEPARATOR . Path::normalizeRelative($this->rootPath . DIRECTORY_SEPARATOR . $storagePath);
+        $relative = Path::normalizeRelative(str_replace('\\', '/', $this->rootPath) . '/' . str_replace('\\', '/', $storagePath));
+
+        return '/' . str_replace('\\', '/', $relative);
     }
 
     /** @param resource $stream */

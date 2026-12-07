@@ -10,7 +10,7 @@ use NeoFramework\Core\Support\ProjectRoot;
 final class CompiledTemplateCache
 {
     /** Increment when the serialized compiler output changes. */
-    private const VERSION = 2;
+    private const VERSION = 3;
 
     private function __construct(private readonly ?string $directory)
     {
@@ -57,7 +57,7 @@ final class CompiledTemplateCache
             return;
         }
 
-        $temporary = $file . '.' . getmypid() . '.tmp';
+        $temporary = $file . '.' . bin2hex(random_bytes(4)) . '.tmp';
         if (@file_put_contents($temporary, '<?php return ' . var_export($compiled, true) . ';') === false) {
             return;
         }

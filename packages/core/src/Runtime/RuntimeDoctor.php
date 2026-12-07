@@ -5,13 +5,36 @@ namespace NeoFramework\Core\Runtime;
 
 use NeoFramework\Core\Config\CacheConfig;
 use NeoFramework\Core\Config\ConfigRepositoryInterface;
+use NeoFramework\Core\Config\ConfigValidator;
 use NeoFramework\Core\Config\LoggingConfig;
 use NeoFramework\Core\Config\RuntimeConfig;
 use NeoFramework\Core\Http\ResettableInterface;
 
-/** Verificações sem efeito colateral para habilitar um runtime persistente. */
+/** Verificações sem efeito colateral para ambiente e runtimes persistentes. */
 final class RuntimeDoctor
 {
+    /**
+     * Diagnóstico geral do projeto (sem exigir runtime persistente).
+     *
+     * @return list<array{id:string,status:'ok'|'warning'|'error',message:string}>
+     */
+    public static function inspectEnvironment(ConfigRepositoryInterface $config, string $root): array
+    {
+        $rootDir = rtrim($root, '/\\');
+        $checks = [
+            self::phpVersion(),
+            self::phpExtensions(),
+            self::configValidation($config),
+            self::envFile($rootDir),
+            self::logTarget($config, $root),
+            self::cacheTarget($config, $root),
+            self::cachesStatus($rootDir),
+            self::viteStatus($rootDir),
+        ];
+
+        return $checks;
+    }
+
     /**
      * @return list<array{id:string,status:'ok'|'warning'|'error',message:string}>
      */
@@ -28,6 +51,72 @@ final class RuntimeDoctor
             : self::check('frankenphp', 'warning', 'FrankenPHP worker API not detected; this is expected outside a FrankenPHP worker.');
 
         return $checks;
+    }
+
+    /** @return array{id:string,status:'ok'|'warning'|'error',message:string} */
+    private static function phpExtensions(): array
+    {
+        $required = ['pdo', 'json', 'mbstring', 'intl', 'openssl', 'fileinfo'];
+        $missing = array_values(array_filter($required, static fn (string $ext): bool => !extension_loaded($ext)));
+
+        return $missing === []
+            ? self::check('extensions', 'ok', 'All required PHP extensions are loaded.')
+            : self::check('extensions', 'error', 'Missing required PHP extensions: ' . implode(', ', $missing));
+    }
+
+    /** @return array{id:string,status:'ok'|'warning'|'error',message:string} */
+    private static function configValidation(ConfigRepositoryInterface $config): array
+    {
+        try {
+            ConfigValidator::validate($config->all());
+
+            return self::check('config', 'ok', 'Configuration domains validated.');
+        } catch (\Throwable $e) {
+            return self::check('config', 'error', 'Invalid configuration: ' . $e->getMessage());
+        }
+    }
+
+    /** @return array{id:string,status:'ok'|'warning'|'error',message:string} */
+    private static function envFile(string $rootDir): array
+    {
+        $path = $rootDir . DIRECTORY_SEPARATOR . '.env';
+
+        return is_file($path)
+            ? self::check('env', 'ok', '.env file present.')
+            : self::check('env', 'warning', '.env file not found (environment variables must be provided externally).');
+    }
+
+    /** @return array{id:string,status:'ok'|'warning'|'error',message:string} */
+    private static function cachesStatus(string $rootDir): array
+    {
+        $cacheDir = $rootDir . DIRECTORY_SEPARATOR . 'Cache';
+        $present = [];
+        foreach (['config' => 'config.php', 'routes' => 'routes.php', 'events' => 'events.php', 'dto' => 'dto.php'] as $name => $file) {
+            if (is_file($cacheDir . DIRECTORY_SEPARATOR . $file)) {
+                $present[] = $name;
+            }
+        }
+
+        return $present === []
+            ? self::check('compiled_caches', 'ok', 'No compiled caches active (development mode).')
+            : self::check('compiled_caches', 'ok', 'Compiled caches active: ' . implode(', ', $present) . '.');
+    }
+
+    /** @return array{id:string,status:'ok'|'warning'|'error',message:string} */
+    private static function viteStatus(string $rootDir): array
+    {
+        $hot = $rootDir . DIRECTORY_SEPARATOR . 'hot';
+        $manifest = $rootDir . DIRECTORY_SEPARATOR . 'public' . DIRECTORY_SEPARATOR . 'build' . DIRECTORY_SEPARATOR . 'manifest.json';
+
+        if (is_file($hot)) {
+            return self::check('vite', 'ok', 'Vite dev server hot file detected.');
+        }
+
+        if (is_file($manifest)) {
+            return self::check('vite', 'ok', 'Vite build manifest present.');
+        }
+
+        return self::check('vite', 'warning', 'Neither Vite hot file nor build manifest found.');
     }
 
     /** @param list<array{id:string,status:string,message:string}> $checks */

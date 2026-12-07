@@ -38,6 +38,18 @@ final class ConfigValidator
         return $value;
     }
 
+    public static function nullableString(ConfigRepositoryInterface $config, string $key): ?string
+    {
+        $value = $config->get($key, null);
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (!is_string($value)) {
+            throw new ConfigurationException("Configuration key '{$key}' must be a string or null.");
+        }
+        return $value;
+    }
+
     public static function bool(ConfigRepositoryInterface $config, string $key, bool $default = false): bool
     {
         $value = $config->get($key, $default);

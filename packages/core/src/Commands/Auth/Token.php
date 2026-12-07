@@ -15,11 +15,11 @@ final class Token extends Command
     {
         parent::__construct('auth:token', 'Issue an opaque bearer token for an identity');
         $this->argument('<identity>', 'Stable identity identifier')
-            ->option('-e --expires [minutes]', 'Lifetime in minutes (default: 60)')
+            ->option('-e --expires [minutes]', 'Lifetime in minutes (default: 60)', 'intval')
             ->option('-s --scope [scopes...]', 'Token scopes');
     }
 
-    public function execute(string $identity, ?int $expires, ?array $scope): int
+    public function execute(string $identity, int|string|null $expires = null, ?array $scope = null): int
     {
         $container = new Container();
         $user = $container->get(UserProviderInterface::class)->findById($identity);
@@ -27,7 +27,7 @@ final class Token extends Command
             fwrite(STDERR, "Identity not found.\n");
             return 1;
         }
-        $minutes = $expires ?? 60;
+        $minutes = $expires === null ? 60 : (int) $expires;
         if ($minutes < 1) {
             fwrite(STDERR, "--expires must be at least one minute.\n");
             return 1;

@@ -108,13 +108,19 @@ final class TestClient
         return $this;
     }
 
+    /** @var array<string,mixed> */
+    private array $sessionData = [];
+
     /**
      * Semeia a sessão com um token de CSRF e passa a enviá-lo, para que testes
      * de POST não precisem mexer em $_SESSION na mão.
      */
     public function withCsrfToken(): self
     {
-        return $this->withHeader('X-CSRF-TOKEN', Session::regenerateCsrfToken());
+        $token = Session::regenerateCsrfToken();
+        $this->sessionData['neof_CSRF_TOKEN'] = $token;
+
+        return $this->withHeader('X-CSRF-TOKEN', $token);
     }
 
     /** Autentica somente as requisições deste cliente, sem sessão global. */
@@ -198,6 +204,10 @@ final class TestClient
             $request = $request
                 ->withAttribute(RequestAttributes::AUTH_IDENTITY, $this->identity)
                 ->withAttribute(RequestAttributes::AUTH_GUARD, $this->guard);
+        }
+
+        if ($this->sessionData !== []) {
+            $request = $request->withAttribute(RequestAttributes::SESSION, $this->sessionData);
         }
 
         if ($parsedBody !== null) {

@@ -93,10 +93,12 @@ final class FileResponseFactory
      */
     private static function rangeApplies(ServerRequestInterface $request, string $etag, int $modified): bool
     {
-        $ifRange = $request->getHeaderLine('If-Range');
+        $ifRange = trim($request->getHeaderLine('If-Range'));
         if ($ifRange === '') return true;
 
-        return str_contains($ifRange, $etag) || strtotime($ifRange) === $modified;
+        if (str_starts_with($ifRange, 'W/')) return false;
+
+        return $ifRange === $etag || strtotime($ifRange) === $modified;
     }
 
     private static function stream(string $path): StreamInterface

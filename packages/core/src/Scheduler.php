@@ -58,9 +58,14 @@ class Scheduler
         $callerClass = $backtrace[1]['class'] ?? null;
 
         if ($callerClass !== Work::class) {
-            throw new \Exception("The run method can only be called by the schedule:work command.");
+            throw new \Exception("The work method can only be called by the schedule:work command.");
         }
 
         self::getInstance()->work($seconds);
+    }
+
+    public static function reset(): void
+    {
+        self::$instance = null;
     }
 }

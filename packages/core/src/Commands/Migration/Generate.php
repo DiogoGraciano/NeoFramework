@@ -33,6 +33,7 @@ class Generate extends Command
             ->option('-e --empty', 'Write an empty migration for hand-written SQL')
             ->option('-r --rename [pairs...]', 'Resolve a rename: old:new, or table.old:new')
             ->option('-a --allow-destructive', 'Allow DROP TABLE and DROP COLUMN')
+            ->option('--down', 'Also write a companion .down.sql rollback file')
             ->option('-d --dry-run', 'Show what would be written without writing it')
             ->option('-p --path [path]', 'Override PATH_MIGRATIONS');
     }
@@ -42,6 +43,7 @@ class Generate extends Command
         ?bool $empty,
         ?array $rename,
         ?bool $allowDestructive,
+        ?bool $down,
         ?bool $dryRun,
         ?string $path,
     ): int {
@@ -54,6 +56,7 @@ class Generate extends Command
                 // em vez de adivinhar. Com pares dados, a decisão já veio.
                 renames: $rename ? new MapRenameResolver($rename) : null,
                 allowDestructive: (bool) $allowDestructive,
+                withDown: (bool) $down,
             );
 
             $output = new ConsoleOutput();

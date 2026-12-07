@@ -10,10 +10,14 @@ use NeoFramework\Core\Events\LoginFailed;
 use NeoFramework\Core\Events\LoginThrottled;
 use NeoFramework\Core\Exceptions\TooManyRequestsException;
 use NeoFramework\Core\RateLimit\ClockInterface;
+use NeoFramework\Core\RateLimit\RateLimitFailureStrategy;
 use NeoFramework\Core\RateLimit\RateLimitKey;
 use NeoFramework\Core\RateLimit\RateLimitStoreInterface;
 use NeoFramework\Core\RateLimit\SystemClock;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
+use Throwable;
 
 /**
  * Bloqueio de força bruta na verificação de credencial.
@@ -37,6 +41,8 @@ final readonly class LoginThrottle
         private int $limit = 5,
         private int $window = 900,
         private ClockInterface $clock = new SystemClock(),
+        private RateLimitFailureStrategy $onFailure = RateLimitFailureStrategy::Open,
+        private LoggerInterface $logger = new NullLogger(),
     ) {
         if ($limit < 1 || $window < 1) throw new InvalidArgumentException('Login throttle limit and window must be positive.');
     }
@@ -61,7 +67,18 @@ final readonly class LoginThrottle
         $keys = $this->keys($identifier, $ip, $resetAt);
 
         foreach ($keys as $dimension => $key) {
-            if ($this->store->read($key) < $this->limit) continue;
+            try {
+                $count = $this->store->read($key);
+            } catch (Throwable $e) {
+                $this->logger->error('Login throttle backend failure, applying the ' . $this->onFailure->value . ' strategy.', ['exception' => $e->getMessage()]);
+                if ($this->onFailure === RateLimitFailureStrategy::Closed) {
+                    $retryAfter = max(1, $resetAt - $this->clock->now());
+                    throw new TooManyRequestsException(['Retry-After' => (string) $retryAfter]);
+                }
+                break;
+            }
+
+            if ($count < $this->limit) continue;
 
             $retryAfter = max(1, $resetAt - $this->clock->now());
             Events::dispatch(new LoginThrottled($identifier, $ip, $dimension, $retryAfter));
@@ -72,16 +89,27 @@ final readonly class LoginThrottle
         $identity = $verify();
 
         if ($identity === null) {
-            foreach ($keys as $key) $this->store->increment($key, $resetAt);
+            foreach ($keys as $key) {
+                try {
+                    $this->store->increment($key, $resetAt);
+                } catch (Throwable $e) {
+                    $this->logger->error('Login throttle backend failure on increment.', ['exception' => $e->getMessage()]);
+                    break;
+                }
+            }
             Events::dispatch(new LoginFailed($identifier, $ip));
 
             return null;
         }
 
-        // Quem provou a credencial não deve carregar as tentativas anteriores:
-        // sem isso, errar quatro vezes antes de acertar deixaria o próximo login
-        // legítimo a uma falha do bloqueio.
-        foreach ($keys as $key) $this->store->forget($key);
+        // Limpa apenas a dimensão do identificador: zerar também a dimensão de
+        // IP permitiria que um atacante com 1 conta válida resetasse o bloqueio
+        // do próprio IP e continuasse varrendo outras contas.
+        try {
+            $this->store->forget($keys['identifier']);
+        } catch (Throwable $e) {
+            $this->logger->error('Login throttle backend failure on forget.', ['exception' => $e->getMessage()]);
+        }
 
         return $identity;
     }

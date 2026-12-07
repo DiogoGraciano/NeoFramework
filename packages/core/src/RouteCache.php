@@ -25,6 +25,11 @@ final class RouteCache
 
     public static function build(array $ignored = []): array
     {
+        return RouteCompiler::compile(self::collection());
+    }
+
+    public static function collection(): \NeoFramework\Core\Routing\RouteCollection
+    {
         $controllers = (new ControllerDiscovery())->discover();
         $collection = (new AttributeLoader())->load($controllers);
 
@@ -34,7 +39,7 @@ final class RouteCache
         // silenciosamente uma declarada por atributo.
         foreach (self::programmatic()->all() as $route) $collection->add($route);
 
-        return RouteCompiler::compile($collection);
+        return $collection;
     }
 
     /** Rotas declaradas em `Config/routes.php`, se o arquivo existir. */

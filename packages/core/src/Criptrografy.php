@@ -7,66 +7,81 @@ use NeoFramework\Core\Config\CryptoConfig;
 
 class Criptrografy
 {
+    private const CIPHER = 'aes-256-cbc';
+    private const MAC_ALGO = 'sha3-512';
+    private const MAC_LENGTH = 64;
+
     /**
-     * Criptografa uma string usando AES-256-CBC
-     *
-     * @param string $data A string a ser criptografada
-     * @return string A string criptografada
+     * Criptografa uma string usando AES-256-CBC com Encrypt-then-MAC (IV + ciphertext).
      */
-    public static function encrypt($data):string|null
+    public static function encrypt(?string $data): ?string
     {
-        if($data){
-            $config = CryptoConfig::from(Config::repository());
-            $first_key = $config->decodedEncryptionKey();
-            $second_key = $config->decodedAuthenticationKey();
-
-            $method = "aes-256-cbc";
-            $iv_length = openssl_cipher_iv_length($method);
-            $iv = openssl_random_pseudo_bytes($iv_length);
-
-            $first_encrypted = openssl_encrypt($data,$method,$first_key, OPENSSL_RAW_DATA ,$iv);
-            $second_encrypted = hash_hmac('sha3-512', $first_encrypted, $second_key, true);
-
-            $output = base64_encode($iv . $second_encrypted . $first_encrypted);
-
-            $output = str_replace("/","@",$output);
-
-            return $output;
+        if ($data === null || $data === '') {
+            return null;
         }
 
-        return null;
+        $config = CryptoConfig::from(Config::repository());
+        $firstKey = $config->decodedEncryptionKey();
+        $secondKey = $config->decodedAuthenticationKey();
+
+        $ivLength = openssl_cipher_iv_length(self::CIPHER);
+        if ($ivLength === false || $ivLength < 1) {
+            throw new \RuntimeException('Failed to resolve IV length for cipher.');
+        }
+
+        $iv = random_bytes($ivLength);
+        $ciphertext = openssl_encrypt($data, self::CIPHER, $firstKey, OPENSSL_RAW_DATA, $iv);
+        if ($ciphertext === false) {
+            throw new \RuntimeException('Failed to encrypt payload.');
+        }
+
+        $mac = hash_hmac(self::MAC_ALGO, $iv . $ciphertext, $secondKey, true);
+        $output = rtrim(strtr(base64_encode($iv . $mac . $ciphertext), '+/', '-_'), '=');
+
+        return $output;
     }
 
     /**
-     * Descriptografa uma string criptografada usando AES-256-CBC
-     *
-     * @param string $input A string criptografada
-     * @return mixed|bool A string descriptografada ou false se falhar
+     * Descriptografa uma string criptografada com encrypt().
+     * Verifica o HMAC antes de descriptografar para evitar padding oracle.
      */
-    public static function decrypt($input):mixed
+    public static function decrypt(?string $input): ?string
     {
-        if($input){
-            $input = str_replace("@","/",$input);
-
-            $config = CryptoConfig::from(Config::repository());
-            $first_key = $config->decodedEncryptionKey();
-            $second_key = $config->decodedAuthenticationKey();
-            $mix = base64_decode($input);
-
-            $method = "aes-256-cbc";
-            $iv_length = openssl_cipher_iv_length($method);
-
-            $iv = substr($mix,0,$iv_length);
-            $second_encrypted = substr($mix,$iv_length,64);
-            $first_encrypted = substr($mix,$iv_length + 64);
-
-            $data = openssl_decrypt($first_encrypted,$method,$first_key,OPENSSL_RAW_DATA,$iv);
-            $second_encrypted_new = hash_hmac('sha3-512', $first_encrypted, $second_key, true);
-
-            if (hash_equals($second_encrypted,$second_encrypted_new))
-                return $data;
+        if ($input === null || $input === '') {
+            return null;
         }
 
-        return null;
+        $normalized = strtr($input, ['-' => '+', '_' => '/', '@' => '/']);
+        $padding = strlen($normalized) % 4;
+        if ($padding !== 0) {
+            $normalized .= str_repeat('=', 4 - $padding);
+        }
+
+        $mix = base64_decode($normalized, true);
+        if ($mix === false) {
+            return null;
+        }
+
+        $ivLength = openssl_cipher_iv_length(self::CIPHER);
+        if ($ivLength === false || $ivLength < 1 || strlen($mix) <= $ivLength + self::MAC_LENGTH) {
+            return null;
+        }
+
+        $config = CryptoConfig::from(Config::repository());
+        $firstKey = $config->decodedEncryptionKey();
+        $secondKey = $config->decodedAuthenticationKey();
+
+        $iv = substr($mix, 0, $ivLength);
+        $mac = substr($mix, $ivLength, self::MAC_LENGTH);
+        $ciphertext = substr($mix, $ivLength + self::MAC_LENGTH);
+
+        $expectedMac = hash_hmac(self::MAC_ALGO, $iv . $ciphertext, $secondKey, true);
+        if (!hash_equals($mac, $expectedMac)) {
+            return null;
+        }
+
+        $plaintext = openssl_decrypt($ciphertext, self::CIPHER, $firstKey, OPENSSL_RAW_DATA, $iv);
+
+        return $plaintext === false ? null : $plaintext;
     }
 }

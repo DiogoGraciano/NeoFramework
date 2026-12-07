@@ -18,7 +18,11 @@ if (!function_exists('env')) {
         } elseif (array_key_exists($key, $_SERVER)) {
             $value = $_SERVER[$key];
         } else {
-            return $default;
+            $fromEnv = getenv($key);
+            if ($fromEnv === false) {
+                return $default;
+            }
+            $value = $fromEnv;
         }
 
         if (!is_string($value)) {

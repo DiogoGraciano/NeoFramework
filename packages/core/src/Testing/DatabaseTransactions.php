@@ -42,9 +42,11 @@ trait DatabaseTransactions
     {
         if ($this->databaseTransaction === null) return;
 
-        // Só desfaz o que ainda está aberto: um teste que commitou de propósito
-        // não pode fazer o tearDown estourar por transação inexistente.
-        if ($this->databaseTransaction->inTransaction()) $this->databaseTransaction->rollBack();
+        // Desfaz todos os níveis abertos (inclusive savepoints aninhados) para
+        // não vazar transação externa para o próximo teste.
+        while ($this->databaseTransaction->inTransaction()) {
+            $this->databaseTransaction->rollBack();
+        }
 
         $this->databaseTransaction = null;
         TransactionRegistry::flush(Connection::getConnection());

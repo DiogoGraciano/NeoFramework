@@ -41,10 +41,11 @@ final class RouteConflictDetector
                 if ($shadowed === null) continue;
 
                 for ($earlier = 0; $earlier < $index; $earlier++) {
-                    // Hosts diferentes nunca se sombreiam: as duas rotas não
-                    // disputam requisição nenhuma, e apontar conflito ali
-                    // reprovaria `route:cache` num desenho correto.
-                    if (($records[$earlier]['host'] ?? null) !== ($record['host'] ?? null)) continue;
+                    // Hosts diferentes nunca se sombreiam, exceto quando a rota
+                    // anterior não restringe host (`null`), pois ela casa qualquer host.
+                    $earlierHost = $records[$earlier]['host'] ?? null;
+                    $recordHost = $record['host'] ?? null;
+                    if ($earlierHost !== null && $earlierHost !== $recordHost) continue;
 
                     $covering = self::segments((string) $records[$earlier]['path']);
                     if ($covering === null || !self::covers($covering, $shadowed)) continue;

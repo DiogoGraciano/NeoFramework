@@ -3,13 +3,15 @@ declare(strict_types=1);
 
 namespace NeoFramework\Core\Abstract;
 
+use NeoFramework\Core\Http\RequestScopeContext;
 use NeoFramework\Core\Session;
 use NeoFramework\Core\Template;
 use NeoFramework\Core\Vite;
+use Psr\Http\Message\ServerRequestInterface;
 
 abstract class Layout{
 
-    protected template $tpl;
+    protected Template $tpl;
 
     /**
      * Entradas do Vite injetadas em {neof_vite}.
@@ -23,14 +25,14 @@ abstract class Layout{
      */
     protected array $viteEntrypoints = [];
 
-    public function setTemplate(string $caminho,bool $accurate = false)
+    public function setTemplate(string $caminho,bool $accurate = false): void
     {
         $this->tpl = new Template($this->templatePath($caminho),$accurate);
 
         $this->prepare($this->tpl);
     }
 
-    public function getTemplate(string $caminho,bool $accurate = false):template
+    public function getTemplate(string $caminho,bool $accurate = false): Template
     {
         $tpl = new Template($this->templatePath($caminho),$accurate);
 
@@ -57,10 +59,10 @@ abstract class Layout{
         $this->setViteTags($tpl);
     }
 
-    private function setCsrfToken(Template $tpl)
+    private function setCsrfToken(Template $tpl): void
     {
         if($tpl->exists("neof_csrf_token"))
-            $tpl->neof_csrf_token = '<input type="hidden" name="CSRF_TOKEN" value="' . Session::getCsrfToken() . '">';
+            $tpl->setRaw("neof_csrf_token", '<input type="hidden" name="CSRF_TOKEN" value="' . Template::escapeHtml((string) (Session::getCsrfToken() ?? '')) . '">');
     }
 
     /**
@@ -73,12 +75,17 @@ abstract class Layout{
     private function setViteTags(Template $tpl): void
     {
         if($tpl->exists("neof_vite"))
-            $tpl->neof_vite = Vite::tags(...$this->viteEntrypoints);
+            $tpl->setRaw("neof_vite", Vite::tags(...$this->viteEntrypoints));
     }
 
     public function isMobile():bool
     {
-        return \NeoFramework\Core\Support\UserAgent::isMobile((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''));
+        $request = RequestScopeContext::current()?->get(ServerRequestInterface::class);
+        $userAgent = $request instanceof ServerRequestInterface
+            ? $request->getHeaderLine('User-Agent')
+            : (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+
+        return \NeoFramework\Core\Support\UserAgent::isMobile($userAgent);
     }
 
     public function show():void

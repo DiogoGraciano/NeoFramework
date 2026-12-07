@@ -6,6 +6,7 @@ namespace NeoFramework\Core\Commands;
 use Ahc\Cli\Input\Command;
 use NeoFramework\Core\Support\StubPublisher;
 
+/** @property-read bool|null $json */
 final class StubsPublish extends Command
 {
     public function __construct()

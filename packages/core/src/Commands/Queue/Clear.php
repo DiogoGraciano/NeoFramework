@@ -5,8 +5,9 @@ namespace NeoFramework\Core\Commands\Queue;
 
 use Ahc\Cli\Input\Command;
 use Ahc\Cli\Output\Color;
-use Exception;
+use NeoFramework\Core\Commands\ExitCode;
 use NeoFramework\Core\Jobs\QueueManager;
+use Throwable;
 
 class Clear extends Command
 {
@@ -14,21 +15,22 @@ class Clear extends Command
     {
         parent::__construct("queue:clear","Clear all of the jobs from the specified queue");
 
-        $this->version("1.0")->arguments('[queue]');
+        $this->version("2.0")->arguments('[queue]');
     }
 
-    public function execute(null|string $queue = "default"){
+    public function execute(null|string $queue = "default"): int
+    {
         $color = new Color;
+        $queue = $queue ?: "default";
 
-        if($queue == null){
-            $queue = "default";
-        }
-
-        try{
+        try {
             echo $color->ok("Clear " . QueueManager::getInstance()->getClient()->clear($queue) . " jobs from queue " . $queue . PHP_EOL);
-        }
-        catch(Exception $e){
+
+            return ExitCode::OK;
+        } catch (Throwable $e) {
             echo $color->error($e->getMessage() . PHP_EOL . $e->getTraceAsString());
+
+            return ExitCode::FAILURE;
         }
     }
 }

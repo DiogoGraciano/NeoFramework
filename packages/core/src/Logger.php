@@ -7,6 +7,7 @@ use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\StreamHandler;
 use Monolog\Level;
 use Monolog\Logger as L;
+use Monolog\LogRecord;
 use NeoFramework\Core\Config\LoggingConfig;
 use NeoFramework\Core\Http\RequestScopeContext;
 use Psr\Log\LoggerInterface;
@@ -45,6 +46,17 @@ class Logger
 
             $logger = new L($config->channel);
             $logger->pushHandler($handler);
+            $logger->pushProcessor(static function (LogRecord $record): LogRecord {
+                $scopeContext = RequestScopeContext::current()?->get('neoframework.log_context', []);
+                $merged = is_array($scopeContext) ? [...$scopeContext, ...$record->context] : $record->context;
+                $redactedMessage = self::redact($record->message);
+                $redactedContext = self::redact($merged);
+
+                return $record->with(
+                    message: is_string($redactedMessage) ? $redactedMessage : $record->message,
+                    context: is_array($redactedContext) ? $redactedContext : $record->context,
+                );
+            });
 
             self::$logger = $logger;
         }
@@ -111,9 +123,7 @@ class Logger
 
     private static function log(string $level, array|string $message): void
     {
-        $scope = RequestScopeContext::current();
-        $context = $scope?->get('neoframework.log_context', []);
-        self::load()->log($level, is_string($message) ? self::redact($message) : 'Log context', is_array($context) ? [...$context, ...(is_array($message) ? self::redact($message) : [])] : []);
+        self::load()->log($level, is_string($message) ? $message : 'Log context', is_array($message) ? $message : []);
     }
 
     private static function redact(array|string $message): array|string
@@ -131,6 +141,7 @@ class Logger
         }
 
         $extra = $names === [] ? '' : '|' . implode('|', array_map(static fn (string $n): string => preg_quote($n, '/'), $names));
+        $message = preg_replace('/(?i)\b(authorization)\s*[=:]\s*(?:bearer|basic|token|digest)\s+[^\s,;]+/', '$1=[redacted]', $message) ?? $message;
 
         return preg_replace('/(?i)\b(authorization|cookie|password|secret|token|api[_-]?key' . $extra . ')\s*[=:]\s*[^\s,;]+/', '$1=[redacted]', $message) ?? $message;
     }

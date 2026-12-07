@@ -6,6 +6,7 @@ namespace NeoFramework\Core\Http;
 use NeoFramework\Core\Abstract\Controller;
 use NeoFramework\Core\Attributes\Authenticated;
 use NeoFramework\Core\Attributes\Authorize;
+use NeoFramework\Core\Attributes\CurrentUser;
 use NeoFramework\Core\Auth\AuthContext;
 use NeoFramework\Core\Auth\Authorizer;
 use NeoFramework\Core\Auth\BearerTokenGuard;
@@ -18,6 +19,7 @@ use NeoFramework\Core\Events\ControllerInvoked;
 use NeoFramework\Core\Events\ControllerInvoking;
 use NeoFramework\Core\Events\Events;
 use NeoFramework\Core\Exceptions\UnauthorizedException;
+use NeoFramework\Core\Request;
 use NeoFramework\Core\Response;
 use NeoFramework\Core\Routing\RouteDefinition;
 use Psr\Container\ContainerInterface;
@@ -34,39 +36,59 @@ final readonly class ActionHandler implements RequestHandlerInterface
         $controller = $this->container->get($this->route->controller);
         if (!$controller instanceof Controller) throw new \LogicException("{$this->route->controller} deve estender Controller.");
         $controller->setRequest($request)->setResponse(new Response());
-        $method = new ReflectionMethod($controller, $this->route->action);
-        $authentication = $this->authentication($method);
-        $authorizations = [...$method->getDeclaringClass()->getAttributes(Authorize::class), ...$method->getAttributes(Authorize::class)];
-        $identity = null;
-        if ($authentication !== null || $authorizations !== []) {
-            $guard = $authentication instanceof Authenticated ? $authentication->guard : 'session';
-            $identity = $this->guards()->authenticate($request, $guard);
-            if ($identity === null) throw new UnauthorizedException();
-            if ($authentication !== null && array_diff($authentication->scopes, AuthContext::current()->scopes) !== []) {
-                throw new \NeoFramework\Core\Exceptions\ForbiddenException('Insufficient token scope');
+
+        try {
+            $method = new ReflectionMethod($controller, $this->route->action);
+            $authentication = $this->authentication($method);
+            $authorizations = [...$method->getDeclaringClass()->getAttributes(Authorize::class), ...$method->getAttributes(Authorize::class)];
+            $identity = AuthContext::current()->identity;
+            if ($authentication !== null || $authorizations !== []) {
+                $guard = $authentication instanceof Authenticated ? $authentication->guard : 'session';
+                if ($identity === null) {
+                    $identity = $this->guards()->authenticate($request, $guard);
+                }
+                if ($identity === null) throw new UnauthorizedException();
+                if ($authentication !== null && array_diff($authentication->scopes, AuthContext::current()->scopes) !== []) {
+                    throw new \NeoFramework\Core\Exceptions\ForbiddenException('Insufficient token scope');
+                }
+            } elseif ($identity === null && $this->hasOptionalCurrentUser($method)) {
+                $this->guards()->authenticate($request, $request->getHeaderLine('Authorization') !== '' ? 'bearer' : 'session');
+            }
+            $arguments = ArgumentResolver::resolve($method, $this->variables, $request, $this->container);
+            if ($authorizations !== []) {
+                $byName = [];
+                foreach ($method->getParameters() as $index => $parameter) $byName[$parameter->getName()] = $arguments[$index];
+                foreach ($authorizations as $attribute) {
+                    $rule = $attribute->newInstance();
+                    $subject = $rule->subject === null ? null : ($byName[$rule->subject] ?? $this->variables[$rule->subject] ?? null);
+                    $this->authorizer()->authorize($rule->ability, $identity, $subject);
+                }
+            }
+            Events::dispatch(new ControllerInvoking($request, $this->route));
+            $startedAt = hrtime(true);
+
+            $result = $method->invokeArgs($controller, $arguments);
+
+            // Só depois de retornar: se a action lançar, o evento do ciclo é
+            // `ExceptionRaised`. Anunciar "invoked" com a duração de um trabalho
+            // que não terminou poluiria qualquer média de latência.
+            Events::dispatch(new ControllerInvoked($request, $this->route, (hrtime(true) - $startedAt) / 1_000_000));
+
+            return ResponseNormalizer::normalize($result, $controller);
+        } finally {
+            $controller->setRequest(new Request())->setResponse(new Response());
+        }
+    }
+
+    private function hasOptionalCurrentUser(ReflectionMethod $method): bool
+    {
+        foreach ($method->getParameters() as $parameter) {
+            if ($parameter->getAttributes(CurrentUser::class) !== []) {
+                return true;
             }
         }
-        $arguments = ArgumentResolver::resolve($method, $this->variables, $request, $this->container);
-        if ($authorizations !== []) {
-            $byName = [];
-            foreach ($method->getParameters() as $index => $parameter) $byName[$parameter->getName()] = $arguments[$index];
-            foreach ($authorizations as $attribute) {
-                $rule = $attribute->newInstance();
-                $subject = $rule->subject === null ? null : ($byName[$rule->subject] ?? $this->variables[$rule->subject] ?? null);
-                $this->authorizer()->authorize($rule->ability, $identity, $subject);
-            }
-        }
-        Events::dispatch(new ControllerInvoking($request, $this->route));
-        $startedAt = hrtime(true);
 
-        $result = $method->invokeArgs($controller, $arguments);
-
-        // Só depois de retornar: se a action lançar, o evento do ciclo é
-        // `ExceptionRaised`. Anunciar "invoked" com a duração de um trabalho
-        // que não terminou poluiria qualquer média de latência.
-        Events::dispatch(new ControllerInvoked($request, $this->route, (hrtime(true) - $startedAt) / 1_000_000));
-
-        return ResponseNormalizer::normalize($result, $controller);
+        return false;
     }
 
     private function authentication(ReflectionMethod $method): ?Authenticated
@@ -79,14 +101,9 @@ final readonly class ActionHandler implements RequestHandlerInterface
 
     private function guards(): GuardRegistry
     {
-        if ($this->container->has(GuardRegistry::class)) {
-            try {
-                $registry = $this->container->get(GuardRegistry::class);
-                if ($registry instanceof GuardRegistry) return $registry;
-            } catch (\Throwable) {
-                // Um container de teste sem definições de auth usa os guards
-                // mínimos abaixo; produção registra GuardRegistry explicitamente.
-            }
+        if ($this->hasExplicitEntry(GuardRegistry::class)) {
+            $registry = $this->container->get(GuardRegistry::class);
+            if ($registry instanceof GuardRegistry) return $registry;
         }
         $users = new NullUserProvider();
         return new GuardRegistry(new SessionGuard($users), new BearerTokenGuard(new InMemoryTokenRepository(), $users));
@@ -94,13 +111,22 @@ final readonly class ActionHandler implements RequestHandlerInterface
 
     private function authorizer(): Authorizer
     {
-        if ($this->container->has(Authorizer::class)) {
-            try {
-                $authorizer = $this->container->get(Authorizer::class);
-                if ($authorizer instanceof Authorizer) return $authorizer;
-            } catch (\Throwable) {
-            }
+        if ($this->hasExplicitEntry(Authorizer::class)) {
+            $authorizer = $this->container->get(Authorizer::class);
+            if ($authorizer instanceof Authorizer) return $authorizer;
         }
         return new Authorizer(new PolicyRegistry());
+    }
+
+    private function hasExplicitEntry(string $id): bool
+    {
+        if ($this->container instanceof \NeoFramework\Core\Container) {
+            return $this->container->hasExplicitDefinition($id);
+        }
+        if ($this->container instanceof \DI\Container) {
+            return in_array($id, $this->container->getKnownEntryNames(), true);
+        }
+
+        return $this->container->has($id);
     }
 }

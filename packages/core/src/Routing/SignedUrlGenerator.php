@@ -43,11 +43,19 @@ final readonly class SignedUrlGenerator
 
     public function signAbsolute(string $name, array $parameters = [], array $query = [], ?int $expiresInSeconds = null): string
     {
-        return $this->urls->absolute($this->sign($name, $parameters, $query, $expiresInSeconds));
+        if ($expiresInSeconds !== null) {
+            if ($expiresInSeconds < 1) throw new InvalidArgumentException('A validade de uma URL assinada deve ser positiva.');
+            $query[self::EXPIRES] = $this->clock->now() + $expiresInSeconds;
+        }
+
+        $url = $this->urls->url($name, $parameters, $query);
+        $pathWithQuery = self::extractPathWithQuery($url);
+
+        return $url . (str_contains($url, '?') ? '&' : '?') . self::SIGNATURE . '=' . $this->signature($pathWithQuery);
     }
 
     /**
-     * Aceita o `path?query` como o cliente o enviou.
+     * Aceita o `path?query` como o cliente o enviou, ou uma URL absoluta gerada por `signAbsolute()`.
      *
      * Devolve false para assinatura ausente, alterada ou vencida — a distinção
      * entre esses casos não é dada ao cliente, porque ela ajuda quem está
@@ -55,6 +63,10 @@ final readonly class SignedUrlGenerator
      */
     public function isValid(string $pathWithQuery): bool
     {
+        if (preg_match('#^https?://#i', $pathWithQuery) === 1) {
+            $pathWithQuery = self::extractPathWithQuery($pathWithQuery);
+        }
+
         [$path, $queryString] = array_pad(explode('?', $pathWithQuery, 2), 2, '');
         parse_str($queryString, $query);
 
@@ -71,6 +83,17 @@ final readonly class SignedUrlGenerator
         // hash_equals e não `===`: a comparação precisa levar o mesmo tempo
         // independente de onde as strings divergem.
         return hash_equals($this->signature($canonical), $provided);
+    }
+
+    private static function extractPathWithQuery(string $url): string
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts)) return $url;
+
+        $path = $parts['path'] ?? '/';
+        $query = $parts['query'] ?? '';
+
+        return $query === '' ? $path : $path . '?' . $query;
     }
 
     private function signature(string $payload): string

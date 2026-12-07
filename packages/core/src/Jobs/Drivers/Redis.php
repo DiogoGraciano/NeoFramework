@@ -104,7 +104,17 @@ class Redis implements Client
     private function storeJobDetails(JobEntity $job): void
     {
         $jobKey = $this->getKey('details', $job->getId());
-        $this->redis->hMSet($jobKey, $job->toArray());
+        $data = [];
+        foreach ($job->toArray() as $field => $value) {
+            if ($value === null) {
+                $data[$field] = '';
+            } elseif (is_array($value)) {
+                $data[$field] = json_encode($value, JSON_THROW_ON_ERROR);
+            } else {
+                $data[$field] = (string) $value;
+            }
+        }
+        $this->redis->hMSet($jobKey, $data);
         $this->redis->expire($jobKey, $this->defaultJobTTL);
     }
 
@@ -143,26 +153,34 @@ class Redis implements Client
     {
         $scheduledQueueKey = $this->getKey('scheduled', $queue);
         $queueKey = $this->getKey('queue', $queue);
-        $now = time();
+        $now = (string) time();
+
+        // Pop atômico via Lua: evita duplicação entre workers concorrentes e
+        // evita remover jobs agendados entre zRangeByScore e zRemRangeByScore.
+        $lua = <<<'LUA'
+local jobs = redis.call('ZRANGEBYSCORE', KEYS[1], '0', ARGV[1])
+if #jobs == 0 then
+    return {}
+end
+for _, job in ipairs(jobs) do
+    redis.call('LPUSH', KEYS[2], job)
+end
+redis.call('ZREM', KEYS[1], unpack(jobs))
+return jobs
+LUA;
+
+        $jobs = $this->redis->eval($lua, [$scheduledQueueKey, $queueKey, $now], 2);
+        if (!is_array($jobs) || $jobs === []) {
+            return 0;
+        }
+
         $count = 0;
-
-        // Get all scheduled jobs that are due
-        $jobs = $this->redis->zRangeByScore($scheduledQueueKey, '0', (string) $now);
-
-        if (!empty($jobs)) {
-            foreach ($jobs as $jobJson) {
-                if ($this->redis->lPush($queueKey, $jobJson)) {
-                    $count++;
-
-                    // Update job status
-                    $job = JobEntity::fromJson($jobJson);
-                    $job->setStatus('pending');
-                    $this->storeJobDetails($job);
-                }
-            }
-
-            // Remove migrated jobs from the scheduled queue
-            $this->redis->zRemRangeByScore($scheduledQueueKey, '0', (string) $now);
+        foreach ($jobs as $jobJson) {
+            if (!is_string($jobJson)) continue;
+            $count++;
+            $job = JobEntity::fromJson($jobJson);
+            $job->setStatus('pending');
+            $this->storeJobDetails($job);
         }
 
         return $count;

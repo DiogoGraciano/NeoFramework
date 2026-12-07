@@ -85,7 +85,36 @@ final class DtoBinder
 
     public static function supports(string $class): bool
     {
-        return class_exists($class) && (new \ReflectionClass($class))->isReadOnly();
+        if (!class_exists($class) || enum_exists($class)) return false;
+
+        $reflection = self::reflection($class);
+        if (!$reflection->isReadOnly() || $reflection->isAbstract()) return false;
+
+        $constructor = $reflection->getConstructor();
+        if ($constructor === null) return true;
+        if (!$constructor->isPublic()) return false;
+
+        foreach ($constructor->getParameters() as $parameter) {
+            $type = $parameter->getType();
+            if ($type === null) continue;
+            if (!$type instanceof \ReflectionNamedType) return false;
+            if ($type->isBuiltin()) continue;
+
+            $typeName = $type->getName();
+            if (is_subclass_of($typeName, \BackedEnum::class) || in_array($typeName, [\DateTimeImmutable::class, \DateTime::class, \DateTimeInterface::class], true)) {
+                continue;
+            }
+            if ($typeName === $class || !self::supports($typeName)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public static function reset(): void
+    {
+        self::$classes = [];
     }
 
     /**
@@ -117,7 +146,19 @@ final class DtoBinder
 
     private static function castNamed(mixed $value, string $name, ?string $listElementType, ValidatorInterface $validator): mixed
     {
-        if (enum_exists($name) && is_subclass_of($name, \BackedEnum::class)) return $name::tryFrom($value) ?? throw new \InvalidArgumentException();
+        if (enum_exists($name) && is_subclass_of($name, \BackedEnum::class)) {
+            $backing = (new \ReflectionEnum($name))->getBackingType();
+            if ($backing instanceof \ReflectionNamedType && $backing->getName() === 'int') {
+                $int = filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE);
+                if ($int === null) throw new \InvalidArgumentException();
+
+                return $name::tryFrom($int) ?? throw new \InvalidArgumentException();
+            }
+
+            if (!is_string($value) && !is_int($value)) throw new \InvalidArgumentException();
+
+            return $name::tryFrom((string) $value) ?? throw new \InvalidArgumentException();
+        }
         return match ($name) {
             'string' => is_scalar($value) ? (string) $value : throw new \InvalidArgumentException(),
             'int' => filter_var($value, FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE) ?? throw new \InvalidArgumentException(),
@@ -138,11 +179,12 @@ final class DtoBinder
         return self::bindNested($class, $value, $validator);
     }
 
-    /** @return list<mixed> */
+    /** @return array<mixed> */
     private static function castList(mixed $value, ?string $elementType, ValidatorInterface $validator): array
     {
-        if (!is_array($value) || !array_is_list($value)) throw new \InvalidArgumentException();
+        if (!is_array($value)) throw new \InvalidArgumentException();
         if ($elementType === null) return $value;
+        if (!array_is_list($value)) throw new \InvalidArgumentException();
 
         $result = [];
         $errors = [];

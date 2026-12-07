@@ -11,4 +11,6 @@ final class RequestAttributes
     /** Identidade semeada exclusivamente por TestClient. */
     public const AUTH_IDENTITY = 'neoframework.auth_identity';
     public const AUTH_GUARD = 'neoframework.auth_guard';
+    /** Sessão semeada exclusivamente por TestClient. */
+    public const SESSION = 'neoframework.test_session';
 }

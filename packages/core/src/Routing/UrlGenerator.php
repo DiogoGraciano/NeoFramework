@@ -64,7 +64,12 @@ final readonly class UrlGenerator
     {
         if ($this->baseUrl === '') throw new InvalidArgumentException("Uma URL absoluta exige 'app.url' configurado.");
 
-        return rtrim($this->baseUrl, '/') . $path;
+        $baseUrl = rtrim($this->baseUrl, '/');
+        if ($this->basePath !== '' && str_ends_with($baseUrl, $this->basePath) && str_starts_with($path, $this->basePath)) {
+            $path = substr($path, strlen($this->basePath)) ?: '/';
+        }
+
+        return $baseUrl . $path;
     }
 
     /**
@@ -80,7 +85,7 @@ final readonly class UrlGenerator
     private function expand(string $pattern, array &$parameters, array $constraints, string $name, bool $encode): string
     {
         return (string) preg_replace_callback(
-            '/\{([A-Za-z_][A-Za-z0-9_]*)(?:\:(?:[^{}]|\{\d+(?:,\d*)?\})+)?(\?)?\}/',
+            '/\{([A-Za-z_][A-Za-z0-9_]*)(\?)?(?:\:(?:[^{}]|\{\d+(?:,\d*)?\})+)?\}/',
             function (array $match) use (&$parameters, $name, $constraints, $encode): string {
                 $key = $match[1];
                 if (!array_key_exists($key, $parameters)) {

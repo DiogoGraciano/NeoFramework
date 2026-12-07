@@ -1,4 +1,4 @@
 @ECHO OFF
 setlocal DISABLEDELAYEDEXPANSION
-SET BIN_TARGET=%~dp0/carbon
+SET BIN_TARGET=%~dp0\neof
 php "%BIN_TARGET%" %*

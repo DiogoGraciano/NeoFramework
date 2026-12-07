@@ -4,10 +4,11 @@ declare(strict_types=1);
 namespace NeoFramework\Core;
 
 use NeoFramework\Core\Config\MailConfig;
+use NeoFramework\Core\Http\ResettableInterface;
 use NeoFramework\Core\Mail\MailerInterface;
 use PHPMailer\PHPMailer\PHPMailer;
 
-class Email implements MailerInterface {
+class Email implements MailerInterface, ResettableInterface {
 
     private PHPMailer $email;
     private array $emailsTo = [];
@@ -18,6 +19,15 @@ class Email implements MailerInterface {
     public function __construct(private readonly MailConfig $config)
     {
         $this->email = new PHPMailer(true);
+    }
+
+    public function reset(): void
+    {
+        $this->email = new PHPMailer(true);
+        $this->emailsTo = [];
+        $this->emailsCc = [];
+        $this->emailsBcc = [];
+        $this->from = false;
     }
 
     public function addEmailCc(...$emails): static
@@ -34,11 +44,8 @@ class Email implements MailerInterface {
 
     public function addEmail(...$emails): static
     {
-        if(!$this->emailsTo){
-            if(is_array($emails[0]))
-                $this->email->addReplyTo($emails[0][0],$emails[0][1]);
-            else
-                $this->email->addReplyTo($emails[0]);
+        if ($emails === []) {
+            return $this;
         }
 
         $this->emailsTo = array_merge($this->emailsTo,$emails);
@@ -51,7 +58,7 @@ class Email implements MailerInterface {
         return $this;
     }
 
-    public function debug(){
+    public function debug(): static {
         $this->email->SMTPDebug = 1;
         $this->email->Debugoutput = "echo";
         return $this;
@@ -60,62 +67,64 @@ class Email implements MailerInterface {
     public function send(string $assunto, string $mensagem, bool $isHtml = false): bool
     {
         if (!$this->config->isConfigured()) {
+            $this->reset();
             return false;
         }
 
-        $this->email->CharSet = "UTF-8";
-        $this->email->setLanguage("pt_br");
-        $this->email->isSMTP();
-        $this->email->Host = $this->config->host;
-        if ($this->config->username !== '' && $this->config->password !== '')
-        {
-            $this->email->SMTPAuth = true;
-            $this->email->Username = $this->config->username;
-            $this->email->Password = $this->config->password;
-        }
-
-        if ($this->config->encryption !== '')
-        {
-            $this->email->SMTPSecure = $this->config->encryption;
-        }
-
-        $this->email->Port = $this->config->port;
-
-        if(!$this->from)
-            $this->email->setFrom($this->config->fromAddress, $this->config->fromName);
-
-        if(!$this->emailsTo){
-            $this->email->addAddress($this->config->fromAddress, $this->config->fromName);
-        }
-
-        foreach ($this->emailsTo as $email){
-            if(is_array($email) && isset($email[1])){
-                $this->email->addAddress($email[0], $email[1]);
+        try {
+            $this->email->CharSet = "UTF-8";
+            $this->email->setLanguage("pt_br");
+            $this->email->isSMTP();
+            $this->email->Host = $this->config->host;
+            if ($this->config->username !== '' && $this->config->password !== '')
+            {
+                $this->email->SMTPAuth = true;
+                $this->email->Username = $this->config->username;
+                $this->email->Password = $this->config->password;
             }
 
-            if(!is_array($email)){
-                $this->email->addAddress($email);
+            if ($this->config->encryption !== '')
+            {
+                $this->email->SMTPSecure = $this->config->encryption;
             }
+
+            $this->email->Port = $this->config->port;
+
+            if(!$this->from)
+                $this->email->setFrom($this->config->fromAddress, $this->config->fromName);
+
+            if(!$this->emailsTo){
+                $this->email->addAddress($this->config->fromAddress, $this->config->fromName);
+            }
+
+            foreach ($this->emailsTo as $email){
+                if (is_array($email)) {
+                    if (isset($email[0]) && is_string($email[0])) {
+                        $this->email->addAddress($email[0], isset($email[1]) && is_string($email[1]) ? $email[1] : '');
+                    }
+                    continue;
+                }
+
+                if (is_string($email)) {
+                    $this->email->addAddress($email);
+                }
+            }
+
+            foreach ($this->emailsCc as $email){
+                $this->email->addCC($email);
+            }
+
+            foreach ($this->emailsBcc as $email){
+                $this->email->addBCC($email);
+            }
+
+            $this->email->Subject = $assunto;
+            $this->email->isHTML($isHtml);
+            $this->email->Body = $mensagem;
+
+            return (bool) $this->email->send();
+        } finally {
+            $this->reset();
         }
-
-        foreach ($this->emailsCc as $email){
-            $this->email->addCC($email);
-        }
-
-        foreach ($this->emailsBcc as $email){
-            $this->email->addBCC($email);
-        }
-
-        $this->email->Subject = $assunto;
-        $this->email->isHTML($isHtml);
-        $this->email->Body = $mensagem;
-
-        if ($this->email->send()) {
-            return true;
-        }
-
-        return false;
     }
 }
-
-?>

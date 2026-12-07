@@ -10,8 +10,11 @@ use NeoFramework\Core\Auth\Authorizer;
 use NeoFramework\Core\Auth\BearerTokenGuard;
 use NeoFramework\Core\Auth\GuardRegistry;
 use NeoFramework\Core\Auth\InMemoryTokenRepository;
+use NeoFramework\Core\Auth\JwtGuard;
+use NeoFramework\Core\Auth\JwtService;
 use NeoFramework\Core\Auth\LoginThrottle;
 use NeoFramework\Core\Auth\NullUserProvider;
+use NeoFramework\Core\Auth\PdoTokenRepository;
 use NeoFramework\Core\Auth\PolicyRegistry;
 use NeoFramework\Core\Auth\SessionGuard;
 use NeoFramework\Core\Auth\TokenRepositoryInterface;
@@ -98,8 +101,52 @@ class Container implements \Psr\Container\ContainerInterface
                 StorageConfig::class => factory(static fn (ConfigRepositoryInterface $config): StorageConfig => StorageConfig::from($config)),
                 RuntimeConfig::class => factory(static fn (ConfigRepositoryInterface $config): RuntimeConfig => RuntimeConfig::from($config)),
                 UserProviderInterface::class => get(NullUserProvider::class),
-                TokenRepositoryInterface::class => get(InMemoryTokenRepository::class),
-                GuardRegistry::class => factory(static fn (SessionGuard $session, BearerTokenGuard $bearer): GuardRegistry => new GuardRegistry($session, $bearer)),
+                TokenRepositoryInterface::class => factory(static function (DIContainer $c, AuthConfig $auth): TokenRepositoryInterface {
+                    if ($auth->tokensDriver === 'pdo') {
+                        if ($c->has(\PDO::class)) {
+                            return new PdoTokenRepository($c->get(\PDO::class), $auth->tokensTable);
+                        }
+                        if (class_exists(\Diogodg\Neoorm\Connection::class)) {
+                            return new PdoTokenRepository(\Diogodg\Neoorm\Connection::getConnection(), $auth->tokensTable);
+                        }
+                        throw new ConfigurationException("auth.tokens.driver='pdo' requires a PDO binding in Config/container.php or NeoORM Connection.");
+                    }
+
+                    return new InMemoryTokenRepository();
+                }),
+                JwtService::class => factory(static function (AuthConfig $auth): JwtService {
+                    if ($auth->jwtSecret === '') {
+                        throw new ConfigurationException("JwtService requires 'auth.jwt.secret' (at least 32 bytes).");
+                    }
+
+                    return new JwtService(
+                        secret: $auth->jwtSecret,
+                        algorithm: $auth->jwtAlgorithm,
+                        issuer: $auth->jwtIssuer,
+                        audience: $auth->jwtAudience,
+                        leewaySeconds: $auth->jwtLeeway,
+                    );
+                }),
+                JwtGuard::class => factory(static fn (
+                    JwtService $jwt,
+                    UserProviderInterface $users,
+                    TokenRepositoryInterface $tokens,
+                    AuthConfig $auth,
+                ): JwtGuard => new JwtGuard(
+                    jwt: $jwt,
+                    users: $users,
+                    statelessIdentity: $auth->jwtStateless,
+                    revokedTokens: $tokens,
+                    defaultTtlSeconds: $auth->jwtTtl,
+                )),
+                GuardRegistry::class => factory(static function (DIContainer $c, SessionGuard $session, BearerTokenGuard $bearer, AuthConfig $auth): GuardRegistry {
+                    $guards = [$session, $bearer];
+                    if ($auth->jwtEnabled) {
+                        $guards[] = $c->get(JwtGuard::class);
+                    }
+
+                    return new GuardRegistry(...$guards);
+                }),
                 PolicyRegistry::class => factory(static fn (): PolicyRegistry => new PolicyRegistry()),
                 Authorizer::class => factory(static fn (PolicyRegistry $policies): Authorizer => new Authorizer($policies)),
                 ValidatorInterface::class => get(RespectValidator::class),
@@ -113,7 +160,8 @@ class Container implements \Psr\Container\ContainerInterface
                 MailerInterface::class => get(\NeoFramework\Core\Email::class),
                 RateLimitStoreInterface::class => factory(static fn (RateLimitConfig $config): RateLimitStoreInterface => RateLimiterFactory::storeFromConfig($config)),
                 AuthConfig::class => factory(static fn (ConfigRepositoryInterface $config): AuthConfig => AuthConfig::from($config)),
-                LoginThrottle::class => factory(static fn (RateLimitStoreInterface $store, AuthConfig $config): LoginThrottle => new LoginThrottle($store, $config->loginThrottleLimit, $config->loginThrottleWindow)),
+                LoginThrottle::class => factory(static fn (RateLimitStoreInterface $store, AuthConfig $config, RateLimitConfig $rateLimitConfig, LoggerInterface $logger): LoginThrottle => new LoginThrottle($store, $config->loginThrottleLimit, $config->loginThrottleWindow, onFailure: $rateLimitConfig->onFailure, logger: $logger)),
+                SessionGuard::class => factory(static fn (UserProviderInterface $users, LoginThrottle $throttle): SessionGuard => new SessionGuard($users, throttle: $throttle)),
             ]);
 
             // A biblioteca não conhece models, providers nem a persistência de
@@ -154,6 +202,11 @@ class Container implements \Psr\Container\ContainerInterface
     public function has(string $id): bool
     {
         return $this->load()->has($id);
+    }
+
+    public function hasExplicitDefinition(string $id): bool
+    {
+        return in_array($id, $this->load()->getKnownEntryNames(), true);
     }
 
     /**

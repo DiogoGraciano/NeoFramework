@@ -12,7 +12,13 @@ class Kernel
 {
     public static function loadEnv(): void
     {
-        $dotenv = Dotenv::createImmutable(\NeoFramework\Core\Support\ProjectRoot::path());
+        $root = \NeoFramework\Core\Support\ProjectRoot::path();
+        $cacheFile = rtrim($root, '/\\') . DIRECTORY_SEPARATOR . 'Cache' . DIRECTORY_SEPARATOR . 'config.php';
+        if (is_file($cacheFile)) {
+            return;
+        }
+
+        $dotenv = Dotenv::createImmutable($root);
         $dotenv->safeLoad();
         Config::reset();
     }

@@ -6,6 +6,7 @@ namespace NeoFramework\Core\Commands;
 use Ahc\Cli\Input\Command;
 use NeoFramework\Core\Support\StubGenerator;
 
+/** @property-read bool|null $json */
 final class Make extends Command
 {
     /** @var array<string,array{directory:string,namespace:string,suffix:string,stub:string}> */

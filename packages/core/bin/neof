@@ -27,6 +27,7 @@ if (isset($GLOBALS['_composer_autoload_path']) && \file_exists($GLOBALS['_compos
 use NeoFramework\Core\Commands\About;
 use NeoFramework\Core\Commands\Auth\Token as AuthToken;
 use NeoFramework\Core\Commands\Build;
+use NeoFramework\Core\Commands\Cache\Clear as CacheClear;
 use NeoFramework\Core\Commands\Config\Cache as ConfigCache;
 use NeoFramework\Core\Commands\Config\Clear as ConfigClear;
 use NeoFramework\Core\Commands\Config\ListConfig;
@@ -44,11 +45,13 @@ use NeoFramework\Core\Commands\Event\Clear as EventClear;
 use NeoFramework\Core\Commands\Event\ListEvents as EventList;
 use NeoFramework\Core\Commands\Make;
 use NeoFramework\Core\Commands\Migrate;
+use NeoFramework\Core\Commands\Migration\Down as MigrationDown;
 use NeoFramework\Core\Commands\Migration\Generate as MigrationGenerate;
 use NeoFramework\Core\Commands\Migration\Status as MigrationStatus;
 use NeoFramework\Core\Commands\Migration\Up as MigrationUp;
 use NeoFramework\Core\Commands\Model\Phpdoc as ModelPhpdoc;
 use NeoFramework\Core\Commands\Model\Types as ModelTypes;
+use NeoFramework\Core\Commands\OpenApi\Export as OpenApiExport;
 use NeoFramework\Core\Commands\Policy\ListPolicies;
 use NeoFramework\Core\Commands\Queue\Clear;
 use NeoFramework\Core\Commands\Queue\Show;
@@ -74,8 +77,8 @@ if (isset($GLOBALS['_composer_autoload_path']) && is_string($GLOBALS['_composer_
     }
 }
 
-if (PHP_VERSION_ID < 80000) {
-    echo "NeoFramework requires PHP8.0 or newer\n";
+if (PHP_VERSION_ID < 80400) {
+    echo "NeoFramework requires PHP 8.4 or newer\n";
 
     exit(1);
 }
@@ -87,11 +90,17 @@ Kernel::loadEnv();
 // ou por um worker não chega a listener nenhum, e o silêncio é indistinguível
 // de "não aconteceu". O escopo dura o processo inteiro; o `JobScope` aninha o
 // dele por job e restaura este ao sair.
+// Protegido por try/catch para que comandos de recuperação (como `config:clear`
+// ou `cache:clear`) continuem executáveis mesmo com config/cache corrompido.
 $consoleScope = new \NeoFramework\Core\Http\RequestScope();
-$consoleScope->set(
-    \NeoFramework\Core\Events\Events::KEY,
-    \NeoFramework\Core\Events\DispatcherFactory::fromContainer(new \NeoFramework\Core\Container()),
-);
+try {
+    $consoleScope->set(
+        \NeoFramework\Core\Events\Events::KEY,
+        \NeoFramework\Core\Events\DispatcherFactory::fromContainer(new \NeoFramework\Core\Container()),
+    );
+} catch (\Throwable) {
+    // Segue sem dispatcher quando a configuração ainda está inválida.
+}
 \NeoFramework\Core\Http\RequestScopeContext::enter($consoleScope);
 
 $logo = "
@@ -108,7 +117,7 @@ $logo = "
 
 $app = new Ahc\Cli\Application(
     'NeoFramework CLI',
-    '1.0'
+    '2.0'
 );
 
 // `migration:*` mexe em arquivos do repositório; `db:*` mexe no banco vivo. A separação é o
@@ -116,6 +125,7 @@ $app = new Ahc\Cli\Application(
 // e reescrevia docblocks, sem que desse para pedir uma dessas coisas sem as outras.
 $app->add(new MigrationGenerate, 'mg');
 $app->add(new MigrationUp, 'mu');
+$app->add(new MigrationDown, 'md');
 $app->add(new MigrationStatus, 'ms');
 $app->add(new DbPush, 'dp');
 $app->add(new DbPull, 'dl');
@@ -147,6 +157,7 @@ $app->add(new Test,"te");
 $app->add(new RouteCacheCommand,"rc");
 $app->add(new RouteClear,"rcl");
 $app->add(new RouteList,"rl");
+$app->add(new OpenApiExport, 'oa');
 $app->add(new EventCache,"ec");
 $app->add(new EventClear,"ecl");
 $app->add(new DtoCacheCommand,"dtc");
@@ -157,21 +168,22 @@ $app->add(new ConfigCache);
 $app->add(new ConfigClear);
 $app->add(new ConfigValidate);
 $app->add(new ListConfig);
+$app->add(new CacheClear);
 
-$class = [];
-$folder = ProjectRoot::path() . "App/Commands";
+$folder = ProjectRoot::path() . 'App' . DIRECTORY_SEPARATOR . 'Commands';
 if (is_dir($folder)) {
-    $files = scandir($folder);
-    foreach ($files as $file) {
-        if (str_contains($file, '.php'))
-            $class[] = "App\Commands\\" . str_replace(".php","",$file);
-    }
-
-    if (!empty($class)) {
-        foreach ($class as $command) {
-            if (is_subclass_of($command,"Ahc\Cli\Input\Command")) {
-                $app->add(new $command,defined($command . "::ALIAS") ? $command::ALIAS : "");
-            }
+    $baseLen = strlen(rtrim($folder, '/\\')) + 1;
+    $iterator = new \RecursiveIteratorIterator(
+        new \RecursiveDirectoryIterator($folder, \FilesystemIterator::SKIP_DOTS)
+    );
+    foreach ($iterator as $file) {
+        if (!$file->isFile() || !str_ends_with($file->getFilename(), '.php')) {
+            continue;
+        }
+        $relative = substr($file->getPathname(), $baseLen, -4);
+        $command = 'App\\Commands\\' . str_replace(['/', '\\'], '\\', $relative);
+        if (class_exists($command) && is_subclass_of($command, \Ahc\Cli\Input\Command::class)) {
+            $app->add(new $command(), defined($command . '::ALIAS') ? (string) constant($command . '::ALIAS') : '');
         }
     }
 }

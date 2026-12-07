@@ -36,7 +36,10 @@ final class NeoFrameworkBrSupportTest extends TestCase
 
         self::assertTrue(Dre::isValid('1.2.3.10'));
         self::assertFalse(Dre::isValid('1..2'));
-        self::assertSame('1.2.3.1.0', Dre::format('12310'));
+        self::assertSame('1.2.3.10', Dre::format('12310'));
+        self::assertSame('1.2.3.10', Dre::format('1.2.3.10'));
+        self::assertTrue(Dre::isValid(Dre::format('12310')));
+        self::assertTrue(Cnpj::isValid('12.ABC.345/01DE-35'));
     }
 
     public function testFormattingRefusesWrongLengthsInsteadOfInventingADocument(): void

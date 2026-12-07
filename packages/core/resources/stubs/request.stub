@@ -6,6 +6,7 @@ namespace {{ namespace }};
 use NeoFramework\Core\Attributes\Email;
 use NeoFramework\Core\Attributes\Length;
 use NeoFramework\Core\Attributes\Rule;
+use NeoFramework\Core\Attributes\Sensitive;
 
 /**
  * Entrada validada antes de chegar na action. Um payload inválido vira 422 em
@@ -18,6 +19,7 @@ final readonly class {{ class }}
     public function __construct(
         #[Email]
         public string $email,
+        #[Sensitive]
         #[Length(min: 8)]
         public string $password,
         #[Rule('between', [18, 120])]

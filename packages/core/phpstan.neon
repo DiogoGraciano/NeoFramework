@@ -5,9 +5,6 @@ parameters:
     level: 5
     paths:
         - src
-    excludePaths:
-        analyseAndScan:
-            - src/Commands
     treatPhpDocTypesAsCertain: false
     ignoreErrors:
         # O trait é usado por `tests/NeoFrameworkDatabaseTransactionsTest.php`, e

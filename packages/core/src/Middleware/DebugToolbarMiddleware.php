@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace NeoFramework\Core\Middleware;
 
 use NeoFramework\Core\Debug\ProfileStore;
+use NeoFramework\Core\Http\BasePath;
+use NeoFramework\Core\Http\RequestAttributes;
 use NeoFramework\Core\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -34,7 +36,7 @@ final readonly class DebugToolbarMiddleware implements MiddlewareInterface
     {
         if (!$this->enabled) return $handler->handle($request);
 
-        $path = rtrim($request->getUri()->getPath(), '/');
+        $path = rtrim(BasePath::strip($request->getUri()->getPath(), (string) $request->getAttribute(RequestAttributes::BASE_PATH, '')), '/');
 
         if ($path === self::PREFIX) return $this->index();
         if (str_starts_with($path, self::PREFIX . '/')) return $this->show(substr($path, strlen(self::PREFIX) + 1));

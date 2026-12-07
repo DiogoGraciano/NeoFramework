@@ -15,6 +15,8 @@ use Throwable;
  *
  * Um listener silencioso é indistinguível de um listener ausente; este comando
  * é o que torna a diferença visível.
+ *
+ * @property-read bool|null $json
  */
 class ListEvents extends Command
 {

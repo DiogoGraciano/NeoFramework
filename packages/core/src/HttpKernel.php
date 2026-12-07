@@ -24,7 +24,10 @@ use NeoFramework\Core\Middleware\Cors;
 use NeoFramework\Core\Middleware\DebugToolbarMiddleware;
 use NeoFramework\Core\Middleware\ErrorHandler;
 use NeoFramework\Core\Middleware\SecurityHeaders;
+use NeoFramework\Core\Observability\NullTracer;
+use NeoFramework\Core\Observability\TracerInterface;
 use NeoFramework\Core\Routing\Matcher;
+use NeoFramework\Core\Routing\RouteDefinition;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -80,13 +83,13 @@ final readonly class HttpKernel
     {
         $dispatcher = \NeoFramework\Core\Events\DispatcherFactory::fromContainer($this->container);
 
-        // O coletor é instanciado POR REQUISIÇÃO e ligado aqui, e não em
-        // `Config/events.php`: registrado por class-string ele viraria um
-        // serviço compartilhado, e num worker somaria as consultas de todo
-        // mundo, atribuindo à última requisição a contagem das anteriores.
+        // O coletor é instanciado POR REQUISIÇÃO sobre um clone do provider:
+        // mutar um ListenerProvider compartilhado no container acumularia
+        // coletores a cada requisição num runtime persistente.
         $provider = $dispatcher instanceof \NeoFramework\Core\Events\EventDispatcher ? $dispatcher->provider() : null;
 
         if ($this->collectsDebugProfiles && $provider instanceof \NeoFramework\Core\Events\ListenerProvider) {
+            $scopedProvider = clone $provider;
             $collector = new DebugCollector();
             foreach ([
                 \NeoFramework\Core\Events\ControllerInvoked::class,
@@ -94,22 +97,42 @@ final readonly class HttpKernel
                 \NeoFramework\Core\Events\QueryExecuted::class,
                 \NeoFramework\Core\Events\ResponseCreated::class,
             ] as $event) {
-                $provider->on($event, $collector);
+                $scopedProvider->on($event, $collector);
             }
+
+            return new \NeoFramework\Core\Events\EventDispatcher($scopedProvider);
         }
 
         return $dispatcher;
     }
 
+    private function tracer(): TracerInterface
+    {
+        if ($this->container instanceof Container ? $this->container->hasExplicitDefinition(TracerInterface::class) : $this->container->has(TracerInterface::class)) {
+            $tracer = $this->container->get(TracerInterface::class);
+            if ($tracer instanceof TracerInterface) return $tracer;
+        }
+
+        return new NullTracer();
+    }
+
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
+        if ($this->collectsDebugProfiles && function_exists('memory_reset_peak_usage')) {
+            memory_reset_peak_usage();
+        }
+
         $scope = new RequestScope();
         RequestScopeContext::enter($scope);
         $request = $request->withAttribute(RequestAttributes::SCOPE, $scope);
         $scope->set(ServerRequestInterface::class, $request);
         // A sessão PHP é carregada antes do kernel no FPM; o escopo recebe um
         // snapshot e só o devolve ao storage ativo ao terminar a requisição.
-        $scope->set('neoframework.session', session_status() === PHP_SESSION_ACTIVE && isset($_SESSION) ? $_SESSION : []);
+        $seededSession = $request->getAttribute(RequestAttributes::SESSION);
+        $sessionSnapshot = session_status() === PHP_SESSION_ACTIVE && isset($_SESSION)
+            ? $_SESSION
+            : (is_array($seededSession) ? $seededSession : []);
+        $scope->set('neoframework.session', $sessionSnapshot);
         $requestId = $this->requestId($request);
         $scope->set('neoframework.request_id', $requestId);
         $scope->set('neoframework.log_context', ['requestId' => $requestId]);
@@ -119,6 +142,11 @@ final readonly class HttpKernel
             AuthContext::set($seededIdentity, (string) $request->getAttribute(RequestAttributes::AUTH_GUARD, 'session'));
         }
         $startedAt = microtime(true);
+        $span = $this->tracer()->startSpan('http.request', [
+            'http.request.method' => strtoupper($request->getMethod()),
+            'url.path' => $request->getUri()->getPath(),
+            'request.id' => $requestId,
+        ]);
 
         try {
             Events::dispatch(new RequestReceived($request, $requestId));
@@ -127,9 +155,18 @@ final readonly class HttpKernel
             // usuário viu ao que ficou no log.
             $response = $response->withHeader('X-Request-Id', $requestId);
             if (strtoupper($request->getMethod()) === 'HEAD') $response = $response->withBody(Utils::streamFor(''));
+            $route = $scope->get(RequestAttributes::ROUTE);
+            if ($route instanceof RouteDefinition) {
+                $span->setAttribute('http.route', $route->path);
+            }
+            $span->setAttribute('http.response.status_code', $response->getStatusCode());
             Events::dispatch(new ResponseCreated($request, $response, (microtime(true) - $startedAt) * 1000));
             return $response;
+        } catch (\Throwable $error) {
+            $span->recordException($error);
+            throw $error;
         } finally {
+            $span->end();
             if (session_status() === PHP_SESSION_ACTIVE) {
                 $session = $scope->get('neoframework.session', []);
                 $_SESSION = $session;

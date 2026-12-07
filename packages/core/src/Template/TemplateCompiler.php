@@ -24,7 +24,7 @@ final class TemplateCompiler
         $variables = [];
         if (preg_match_all(TemplateSyntax::TOKEN_PATTERN, $source, $matches, PREG_SET_ORDER)) {
             foreach ($matches as $match) {
-                $variables[$match[1]] = true;
+                $variables[$match[2]] = true;
             }
         }
 
@@ -106,17 +106,20 @@ final class TemplateCompiler
                 continue;
             }
 
-            $name = $match[1];
-            $properties = $match[2];
-            $modifiers = $match[3] ?? '';
+            $raw = $match[1] === '!';
+            $name = $match[2];
+            $properties = $match[3];
+            $modifiers = $match[4] ?? '';
             $path = $properties === '' ? null : array_slice(explode('->', $properties), 1);
 
             if ($modifiers === '') {
-                $keys[$placeholder] = $path !== null
-                    ? [TokenKind::PROPERTY, $name, $path]
-                    : (str_starts_with($name, TemplateSyntax::BLOCK_MARKER)
-                        ? [TokenKind::BLOCK, substr($name, strlen(TemplateSyntax::BLOCK_MARKER))]
-                        : [TokenKind::VARIABLE, $name]);
+                if ($path !== null) {
+                    $keys[$placeholder] = [$raw ? TokenKind::RAW_PROPERTY : TokenKind::PROPERTY, $name, $path];
+                } elseif (!$raw && str_starts_with($name, TemplateSyntax::BLOCK_MARKER)) {
+                    $keys[$placeholder] = [TokenKind::BLOCK, substr($name, strlen(TemplateSyntax::BLOCK_MARKER))];
+                } else {
+                    $keys[$placeholder] = [$raw ? TokenKind::RAW_VARIABLE : TokenKind::VARIABLE, $name];
+                }
                 continue;
             }
 
@@ -135,7 +138,7 @@ final class TemplateCompiler
                 $chain[] = [$function, $parts];
             }
 
-            $keys[$placeholder] = [TokenKind::MODIFIER, $name, $path, $chain];
+            $keys[$placeholder] = [TokenKind::MODIFIER, $name, $path, $chain, $raw];
         }
 
         return $keys;

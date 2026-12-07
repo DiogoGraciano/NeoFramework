@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace NeoFramework\Core;
 
+use NeoFramework\Core\Config\RuntimeConfig;
 use NeoFramework\Core\Http\ResettableInterface;
 use NeoFramework\Core\Runtime\ErrorLogRuntimeReporter;
 use NeoFramework\Core\Runtime\RuntimeReporterInterface;
@@ -43,11 +44,41 @@ final class Application
             // FrankenPHP ou RoadRunner as regras de banco não eram resolvíveis
             // pelo nome, e `#[Rule('uniqueDb')]` estourava só no worker.
             RespectValidator::registerCoreRules();
-            $this->kernel ??= HttpKernel::create();
+            if (class_exists(\Diogodg\Neoorm\Connection::class)) {
+                \Diogodg\Neoorm\Connection::setPdoFactory(
+                    static fn (string $dsn, string $user, string $password, array $options, \Diogodg\Neoorm\DatabaseConfig $dbConfig): \PDO => new \NeoFramework\Core\Observability\InstrumentedPdo($dsn, $user, $password, $options, $dbConfig->database)
+                );
+            }
+            $container = $this->kernel === null ? new Container() : null;
+            $this->kernel ??= HttpKernel::create($container);
+
+            if ($container !== null) {
+                $this->registerConfiguredResettables($container);
+            }
+
             $this->booted = true;
         }
 
         return $this;
+    }
+
+    private function registerConfiguredResettables(Container $container): void
+    {
+        try {
+            $services = RuntimeConfig::from(Config::repository())->statefulServices;
+        } catch (\Throwable) {
+            return;
+        }
+
+        foreach ($services as $serviceClass) {
+            if (isset($this->resettables[$serviceClass]) || !class_exists($serviceClass) || !is_subclass_of($serviceClass, ResettableInterface::class)) {
+                continue;
+            }
+            $instance = $container->get($serviceClass);
+            if ($instance instanceof ResettableInterface) {
+                $this->resettables[$serviceClass] = $instance;
+            }
+        }
     }
 
     public function handle(ServerRequestInterface $request): ResponseInterface
@@ -75,6 +106,17 @@ final class Application
                     $this->reporter->resetFailed($name, $error);
                 } catch (\Throwable) {
                     // O reporter é observabilidade; não pode quebrar o worker.
+                }
+            }
+        }
+
+        if (class_exists(\Diogodg\Neoorm\Connection::class)) {
+            try {
+                \Diogodg\Neoorm\Connection::resetAfterRequest();
+            } catch (\Throwable $error) {
+                try {
+                    $this->reporter->resetFailed(\Diogodg\Neoorm\Connection::class, $error);
+                } catch (\Throwable) {
                 }
             }
         }

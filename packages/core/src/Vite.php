@@ -126,15 +126,18 @@ final class Vite
      */
     public function hotUrl(): ?string
     {
-        if ($this->hotChecked) {
-            return $this->hotUrl;
-        }
-
-        $this->hotChecked = true;
-
         $app = AppConfig::from(Config::repository());
         $config = ViteConfig::from(Config::repository());
-        if (($app->isProduction() && !$config->enabledInProduction) || !is_file($this->hotFile)) {
+        if ($app->isProduction() && !$config->enabledInProduction) {
+            if ($this->hotChecked) {
+                return $this->hotUrl;
+            }
+            $this->hotChecked = true;
+
+            return $this->hotUrl = null;
+        }
+
+        if (!is_file($this->hotFile)) {
             return $this->hotUrl = null;
         }
 

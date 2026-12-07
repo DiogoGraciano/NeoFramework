@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace NeoFramework\Core;
 
 use NeoFramework\Core\Template\CompiledTemplateCache;
+use NeoFramework\Core\Template\RawHtml;
 use NeoFramework\Core\Template\TemplateCompiler;
 use NeoFramework\Core\Template\TemplateRenderer;
 use NeoFramework\Core\Template\TemplateSyntax;
@@ -64,6 +65,9 @@ final class Template implements TokenResolverInterface
     /** @var array<string,string> valores escalares setados pelo usuario */
     private array $values = [];
 
+    /** @var array<string,bool> variaveis marcadas como HTML confiavel (nao escapado) */
+    private array $rawValues = [];
+
     /** @var array<string,string> conteudo acumulado de cada bloco */
     private array $blockValues = [];
 
@@ -74,6 +78,8 @@ final class Template implements TokenResolverInterface
     private array $parsed = [];
 
     private bool $accurate;
+
+    private bool $autoEscape;
 
     private CompiledTemplateCache $cache;
 
@@ -88,21 +94,42 @@ final class Template implements TokenResolverInterface
      * de tabulacao e as quebras de linha originais, gerando um documento fiel ao
      * arquivo. Impacta a performance. Util para arquivos com <pre> ou <code>.
      *
-     * @param string      $filename arquivo a carregar
-     * @param bool        $accurate true para substituicao de bloco fiel ao original
-     * @param string|null $cacheDir diretorio do cache compilado. null (padrao) resolve
-     *                              o diretorio automaticamente; string vazia desliga o
-     *                              cache; qualquer outro valor e usado como esta
+     * @param string      $filename   arquivo a carregar
+     * @param bool        $accurate   true para substituicao de bloco fiel ao original
+     * @param string|null $cacheDir   diretorio do cache compilado. null (padrao) resolve
+     *                                o diretorio automaticamente; string vazia desliga o
+     *                                cache; qualquer outro valor e usado como esta
+     * @param bool|null   $autoEscape true para escapar variaveis automaticamente (HTML);
+     *                                null usa template.auto_escape da configuracao
      */
-    public function __construct(string $filename, bool $accurate = false, ?string $cacheDir = null)
+    public function __construct(string $filename, bool $accurate = false, ?string $cacheDir = null, ?bool $autoEscape = null)
     {
         $this->accurate = $accurate;
+        $this->autoEscape = $autoEscape ?? (bool) Config::get('template.auto_escape', false);
 
         $this->cache = CompiledTemplateCache::fromDirectory($cacheDir);
         $this->compiler = new TemplateCompiler($accurate);
         $this->renderer = new TemplateRenderer();
 
         $this->load('.', $filename);
+    }
+
+    public function setAutoEscape(bool $enabled): self
+    {
+        $this->autoEscape = $enabled;
+
+        return $this;
+    }
+
+    public function isAutoEscape(): bool
+    {
+        return $this->autoEscape;
+    }
+
+    /** Define HTML confiavel para uma variavel sem sofrer auto-escape. */
+    public function setRaw(string $varname, string $html): void
+    {
+        $this->__set($varname, new RawHtml($html));
     }
 
     /**
@@ -122,10 +149,11 @@ final class Template implements TokenResolverInterface
         // Promove as referencias a qualquer sub-documento ja registrado, e nao apenas
         // ao atual: o arquivo recem-carregado pode conter {OUTRO} de um addFile anterior.
         foreach ($this->subFiles as $sub => $_) {
-            $placeholder = '{' . $sub . '}';
-            foreach ($this->keys as $name => $keys) {
-                if (isset($keys[$placeholder]) && $keys[$placeholder][0] === TokenKind::VARIABLE) {
-                    $this->keys[$name][$placeholder] = [TokenKind::FILE, $sub];
+            foreach (['{' . $sub . '}', '{!' . $sub . '}'] as $placeholder) {
+                foreach ($this->keys as $name => $keys) {
+                    if (isset($keys[$placeholder]) && \in_array($keys[$placeholder][0], [TokenKind::VARIABLE, TokenKind::RAW_VARIABLE], true)) {
+                        $this->keys[$name][$placeholder] = [TokenKind::FILE, $sub];
+                    }
                 }
             }
         }
@@ -140,6 +168,15 @@ final class Template implements TokenResolverInterface
     {
         if (!isset($this->vars[$varname])) {
             throw new \RuntimeException("var $varname does not exist");
+        }
+
+        unset($this->rawValues[$varname]);
+
+        if ($value instanceof RawHtml) {
+            $this->values[$varname] = $value->html;
+            $this->rawValues[$varname] = true;
+
+            return;
         }
 
         if (\is_object($value)) {
@@ -187,6 +224,7 @@ final class Template implements TokenResolverInterface
     public function clear(string $varname): void
     {
         $this->values[$varname] = '';
+        unset($this->rawValues[$varname]);
     }
 
     /**
@@ -293,12 +331,28 @@ final class Template implements TokenResolverInterface
     public function resolveToken(array $token): string
     {
         return match ($token[0]) {
-            TokenKind::VARIABLE => $this->values[$token[1]] ?? '',
+            TokenKind::VARIABLE => $this->maybeEscape($this->values[$token[1]] ?? '', isset($this->rawValues[$token[1]])),
+            TokenKind::RAW_VARIABLE => $this->values[$token[1]] ?? '',
             TokenKind::BLOCK => $this->blockValues[$token[1]] ?? '',
             TokenKind::FILE => $this->resolve($token[1]),
-            TokenKind::PROPERTY => $this->property($token[1], $token[2]),
+            TokenKind::PROPERTY => $this->resolveProperty($token[1], $token[2], false),
+            TokenKind::RAW_PROPERTY => $this->resolveProperty($token[1], $token[2], true),
             default => $this->modify($token),
         };
+    }
+
+    private function maybeEscape(string $value, bool $isRaw): string
+    {
+        if (!$this->autoEscape || $isRaw || $value === '') {
+            return $value;
+        }
+
+        return self::escapeHtml($value);
+    }
+
+    public static function escapeHtml(string $value): string
+    {
+        return \htmlspecialchars($value, \ENT_QUOTES | \ENT_SUBSTITUTE, 'UTF-8');
     }
 
     /**
@@ -306,7 +360,20 @@ final class Template implements TokenResolverInterface
      *
      * @param list<string> $path caminho ja separado em tempo de compilacao
      */
-    private function property(string $varname, array $path): string
+    private function resolveProperty(string $varname, array $path, bool $raw): string
+    {
+        $value = $this->propertyValue($varname, $path);
+        if ($value instanceof RawHtml) {
+            return $value->html;
+        }
+
+        return $this->maybeEscape($value, $raw);
+    }
+
+    /**
+     * @param list<string> $path caminho ja separado em tempo de compilacao
+     */
+    private function propertyValue(string $varname, array $path): string|RawHtml
     {
         $pointer = $this->instances[$varname] ?? null;
         if ($pointer === null) {
@@ -341,6 +408,9 @@ final class Template implements TokenResolverInterface
         if ($pointer === null) {
             return '';
         }
+        if ($pointer instanceof RawHtml) {
+            return $pointer;
+        }
         if (\is_resource($pointer)) {
             return (string) \stream_get_contents($pointer);
         }
@@ -351,23 +421,58 @@ final class Template implements TokenResolverInterface
     /**
      * Aplica a cadeia de modifiers de um placeholder.
      *
-     * @param array $key [S_MOD, varname, path|null, list<array{string,list<string>}>]
+     * @param array $key [S_MOD, varname, path|null, list<array{string,list<string>}>, bool]
      */
     private function modify(array $key): string
     {
-        $value = $key[2] === null
-            ? ($this->values[$key[1]] ?? '')
-            : $this->property($key[1], $key[2]);
+        $raw = (bool) ($key[4] ?? false);
+        $alreadyEscaped = false;
+
+        if ($key[2] === null) {
+            $value = $this->values[$key[1]] ?? '';
+            if (isset($this->rawValues[$key[1]])) {
+                $raw = true;
+            }
+        } else {
+            $prop = $this->propertyValue($key[1], $key[2]);
+            if ($prop instanceof RawHtml) {
+                $value = $prop->html;
+                $raw = true;
+            } else {
+                $value = $prop;
+            }
+        }
 
         foreach ($key[3] as [$function, $arguments]) {
+            if ($function === 'raw' && $arguments === []) {
+                $raw = true;
+                $alreadyEscaped = false;
+                continue;
+            }
+            if (($function === 'e' || $function === 'escape') && $arguments === []) {
+                $value = self::escapeHtml((string) $value);
+                $raw = false;
+                $alreadyEscaped = true;
+                continue;
+            }
+
             $callable = self::MODIFIER_NAMESPACE . $function;
             if (!\is_callable($callable)) {
                 throw new \BadFunctionCallException("modifier $function is not callable");
             }
             $value = $callable($value, ...$arguments);
+            if ($value instanceof RawHtml) {
+                $value = $value->html;
+                $raw = true;
+                $alreadyEscaped = false;
+            } else {
+                $alreadyEscaped = false;
+            }
         }
 
-        return (string) $value;
+        $string = (string) $value;
+
+        return $alreadyEscaped ? $string : $this->maybeEscape($string, $raw);
     }
 
     // ------------------------------------------------------------ COMPILE
@@ -386,8 +491,13 @@ final class Template implements TokenResolverInterface
         // Arquivos PHP sao executados; o buffer de saida vira o valor da variavel.
         if (self::isPHP($filename)) {
             \ob_start();
-            require $filename;
-            $this->body[$varname] = (string) \ob_get_clean();
+            try {
+                require $filename;
+                $this->body[$varname] = (string) \ob_get_clean();
+            } catch (\Throwable $error) {
+                \ob_end_clean();
+                throw $error;
+            }
             $this->keys[$varname] = [];
 
             return;

@@ -20,6 +20,8 @@ use Throwable;
  * Os códigos de saída vivem em `ExitCode`, e não aqui: constante de trait só é legível
  * através da classe que usa o trait, o que tornaria `UsesMigrations::EXIT_OK` inacessível a
  * quem quisesse comparar contra ele — um teste, ou um script que chame o comando.
+ *
+ * @property-read int|null $verbosity
  */
 trait UsesMigrations
 {

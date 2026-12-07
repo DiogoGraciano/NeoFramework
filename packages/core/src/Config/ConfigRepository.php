@@ -113,8 +113,10 @@ final class ConfigRepository implements ConfigRepositoryInterface
         $files = glob($directory . DIRECTORY_SEPARATOR . '*.php') ?: [];
         sort($files, SORT_STRING);
 
+        $skip = ['schema.php', 'routes.php', 'container.php', 'events.php', 'middleware.config.php'];
+
         foreach ($files as $file) {
-            if (basename($file) === 'schema.php') {
+            if (in_array(basename($file), $skip, true)) {
                 continue;
             }
             $value = include $file;

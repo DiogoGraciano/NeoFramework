@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace NeoFramework\Core;
 
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
+use GuzzleHttp\Psr7\Utils;
 use NeoFramework\Core\Abstract\Layout;
 use NeoFramework\Core\Http\CacheControl;
 use NeoFramework\Core\Http\Cookie;
@@ -20,7 +21,16 @@ final class Response extends GuzzleResponse
     }
     public function withExpiration(?string $time): static
     {
-        return $this->withHeader('Expires', $time === null ? '0' : gmdate('D, d M Y H:i:s', strtotime($time)) . ' GMT');
+        if ($time === null) {
+            return $this->withHeader('Expires', '0');
+        }
+
+        $timestamp = strtotime($time);
+        if ($timestamp === false) {
+            throw new \InvalidArgumentException("Invalid expiration time: {$time}");
+        }
+
+        return $this->withHeader('Expires', gmdate('D, d M Y H:i:s', $timestamp) . ' GMT');
     }
     public function addContent(object|string|array $content): static
     {
@@ -31,17 +41,23 @@ final class Response extends GuzzleResponse
     }
     public function json(mixed $data, int $status = 200): static
     {
-        $response = $this->withStatus($status)->withHeader('Content-Type', 'application/json; charset=UTF-8');
-        $response->getBody()->write(json_encode($data, JSON_THROW_ON_ERROR));
-        return $response;
+        return $this->withStatus($status)
+            ->withHeader('Content-Type', 'application/json; charset=UTF-8')
+            ->withBody(Utils::streamFor(json_encode($data, JSON_THROW_ON_ERROR)));
     }
     public function html(string|Layout $content, int $status = 200): static
     {
-        return $this->withStatus($status)->withHeader('Content-Type', 'text/html; charset=UTF-8')->addContent($content);
+        $body = $content instanceof Layout ? $content->parse() : $content;
+
+        return $this->withStatus($status)
+            ->withHeader('Content-Type', 'text/html; charset=UTF-8')
+            ->withBody(Utils::streamFor($body));
     }
     public function text(string $content, int $status = 200): static
     {
-        return $this->withStatus($status)->withHeader('Content-Type', 'text/plain; charset=UTF-8')->addContent($content);
+        return $this->withStatus($status)
+            ->withHeader('Content-Type', 'text/plain; charset=UTF-8')
+            ->withBody(Utils::streamFor($content));
     }
     public function download(string $contents, string $filename, string $mediaType = 'application/octet-stream', int $status = 200): static
     {
@@ -52,7 +68,7 @@ final class Response extends GuzzleResponse
             ->withHeader('Content-Type', $mediaType)
             ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"; filename*=UTF-8\'\'' . rawurlencode($filename))
             ->withHeader('Content-Length', (string) strlen($contents))
-            ->addContent($contents);
+            ->withBody(Utils::streamFor($contents));
     }
     public function go(string $path, int $status = 302): static
     {

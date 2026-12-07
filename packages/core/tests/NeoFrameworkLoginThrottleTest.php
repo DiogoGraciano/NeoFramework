@@ -117,20 +117,32 @@ final class NeoFrameworkLoginThrottleTest extends TestCase
         }
     }
 
-    public function testSuccessClearsBothCountersSoTheNextLoginStartsFresh(): void
+    public function testSuccessClearsIdentifierCounterWithoutAllowingIpBypass(): void
     {
-        $throttle = $this->throttle();
+        $throttle = $this->throttle(limit: 3);
         $identity = new SimpleIdentity('42');
 
-        $throttle->attempt('user@example.com', $this->request(), $this->wrongPassword());
-        $throttle->attempt('user@example.com', $this->request(), $this->wrongPassword());
-        $throttle->attempt('user@example.com', $this->request(), static fn (): IdentityInterface => $identity);
+        // Duas falhas na conta alvo a partir de um IP.
+        $throttle->attempt('user@example.com', $this->request('198.51.100.1'), $this->wrongPassword());
+        $throttle->attempt('user@example.com', $this->request('198.51.100.2'), $this->wrongPassword());
+        $throttle->attempt('user@example.com', $this->request('198.51.100.3'), static fn (): IdentityInterface => $identity);
 
-        // Quem provou a credencial não carrega as falhas anteriores: sem isso,
-        // um escritório atrás de um NAT derrubaria o próprio login.
-        $throttle->attempt('user@example.com', $this->request(), $this->wrongPassword());
-        $throttle->attempt('user@example.com', $this->request(), $this->wrongPassword());
-        self::assertSame($identity, $throttle->attempt('user@example.com', $this->request(), static fn (): IdentityInterface => $identity));
+        // O contador da conta foi zerado no sucesso, então novas falhas de IPs
+        // distintos começam do zero.
+        $throttle->attempt('user@example.com', $this->request('198.51.100.4'), $this->wrongPassword());
+        $throttle->attempt('user@example.com', $this->request('198.51.100.5'), $this->wrongPassword());
+        self::assertSame($identity, $throttle->attempt('user@example.com', $this->request('198.51.100.6'), static fn (): IdentityInterface => $identity));
+
+        // Mas um atacante com conta válida NÃO pode zerar o contador do próprio
+        // IP após errar senhas de vítimas.
+        $attackerIp = '203.0.113.55';
+        $throttle->attempt('vitima1@example.com', $this->request($attackerIp), $this->wrongPassword());
+        $throttle->attempt('vitima2@example.com', $this->request($attackerIp), $this->wrongPassword());
+        $throttle->attempt('atacante@example.com', $this->request($attackerIp), static fn (): IdentityInterface => $identity);
+        $throttle->attempt('vitima3@example.com', $this->request($attackerIp), $this->wrongPassword());
+
+        $this->expectException(TooManyRequestsException::class);
+        $throttle->attempt('vitima4@example.com', $this->request($attackerIp), $this->wrongPassword());
     }
 
     public function testTheLockoutExpiresWithTheWindow(): void

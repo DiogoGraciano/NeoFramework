@@ -32,12 +32,12 @@ class Reset extends Command
             ->option('-s --seed', 'Run db:seed afterwards');
     }
 
-    public function execute(?bool $force, ?bool $seed): int
+    public function execute(?bool $force = false, ?bool $seed = false): int
     {
-        $context = $this->context();
         $output = new ConsoleOutput();
 
         try {
+            $context = $this->context();
             $confirmation = null;
 
             if (!$force) {
