@@ -7,6 +7,7 @@ namespace Tests\Unit;
 use Diogodg\Neoorm\DatabaseConfig;
 use InvalidArgumentException;
 use PDO;
+use Pdo\Mysql;
 use Tests\Support\UnitTestCase;
 
 /**
@@ -128,11 +129,11 @@ final class DatabaseConfigTest extends UnitTestCase
 
     public function testMysqlPdoOptionsCountMatchedRows(): void
     {
-        if (!defined('PDO::MYSQL_ATTR_FOUND_ROWS')) {
+        if (!class_exists(Mysql::class)) {
             $this->markTestSkipped('pdo_mysql não está carregado.');
         }
 
-        $this->assertTrue(DatabaseConfig::pdoOptions('mysql')[PDO::MYSQL_ATTR_FOUND_ROWS]);
-        $this->assertArrayNotHasKey(PDO::MYSQL_ATTR_FOUND_ROWS, DatabaseConfig::pdoOptions('pgsql'));
+        $this->assertTrue(DatabaseConfig::pdoOptions('mysql')[Mysql::ATTR_FOUND_ROWS]);
+        $this->assertArrayNotHasKey(Mysql::ATTR_FOUND_ROWS, DatabaseConfig::pdoOptions('pgsql'));
     }
 }

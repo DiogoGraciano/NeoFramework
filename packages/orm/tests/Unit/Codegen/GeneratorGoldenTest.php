@@ -25,7 +25,7 @@ use Tests\Support\UnitTestCase;
  */
 final class GeneratorGoldenTest extends UnitTestCase
 {
-    private const NAMESPACE = 'Tests\\Golden\\Codegen';
+    private const TARGET_NAMESPACE = 'Tests\\Golden\\Codegen';
 
     private function directory(): string
     {
@@ -34,7 +34,7 @@ final class GeneratorGoldenTest extends UnitTestCase
 
     public function testTheGeneratedCodeMatchesWhatIsCommitted(): void
     {
-        $files = (new Generator(self::NAMESPACE))->generate(CodegenSchemas::matrix());
+        $files = (new Generator(self::TARGET_NAMESPACE))->generate(CodegenSchemas::matrix());
         $writer = new FileSystemWriter($this->directory());
 
         if (self::shouldUpdate()) {
@@ -57,7 +57,7 @@ final class GeneratorGoldenTest extends UnitTestCase
      */
     public function testGenerationIsDeterministic(): void
     {
-        $generator = new Generator(self::NAMESPACE);
+        $generator = new Generator(self::TARGET_NAMESPACE);
         $schema = CodegenSchemas::matrix();
 
         $first = $generator->generate($schema);
@@ -74,11 +74,11 @@ final class GeneratorGoldenTest extends UnitTestCase
      */
     public function testTheGeneratedFilesActuallyLoad(): void
     {
-        $this->assertTrue(class_exists(self::NAMESPACE . '\\UsersTable'));
-        $this->assertTrue(class_exists(self::NAMESPACE . '\\Rows\\UsersRow'));
-        $this->assertTrue(class_exists(self::NAMESPACE . '\\Inserts\\UsersInsert'));
-        $this->assertTrue(class_exists(self::NAMESPACE . '\\Tables'));
-        $this->assertTrue(enum_exists(self::NAMESPACE . '\\Enums\\UsersStatus'));
+        $this->assertTrue(class_exists(self::TARGET_NAMESPACE . '\\UsersTable'));
+        $this->assertTrue(class_exists(self::TARGET_NAMESPACE . '\\Rows\\UsersRow'));
+        $this->assertTrue(class_exists(self::TARGET_NAMESPACE . '\\Inserts\\UsersInsert'));
+        $this->assertTrue(class_exists(self::TARGET_NAMESPACE . '\\Tables'));
+        $this->assertTrue(enum_exists(self::TARGET_NAMESPACE . '\\Enums\\UsersStatus'));
     }
 
     private static function shouldUpdate(): bool

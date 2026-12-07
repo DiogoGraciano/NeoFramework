@@ -26,13 +26,17 @@ jobs:
         run: composer validate:packages
 
   core:
-    name: core (${{ matrix.dependencies }})
+    name: core (PHP ${{ matrix.php }}, ${{ matrix.dependencies }})
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
-        dependencies: [lowest, highest]
+        php: ['8.4', '8.5', '8.6']
+        dependencies: [highest]
+        include:
+          - php: '8.4'
+            dependencies: lowest
 
     env:
       REDIS_HOST: 127.0.0.1
@@ -72,9 +76,9 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif, gd, sockets, redis
-          coverage: pcov
+          coverage: ${{ matrix.php == '8.4' && matrix.dependencies == 'highest' && 'pcov' || 'none' }}
 
       - name: Instala dependências
         uses: ramsey/composer-install@v3
@@ -86,8 +90,8 @@ jobs:
           docker run --detach --name minio --publish 9000:9000 \
             --env MINIO_ROOT_USER=minioadmin \
             --env MINIO_ROOT_PASSWORD=minioadmin \
-            minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
-          for attempt in $(seq 1 30); do
+            cgr.dev/chainguard/minio:latest server /data
+          for _ in $(seq 1 30); do
             if curl --fail --silent --show-error http://127.0.0.1:9000/minio/health/live >/dev/null; then exit 0; fi
             sleep 1
           done
@@ -95,6 +99,7 @@ jobs:
           exit 1
 
       - name: Estilo
+        if: matrix.php == '8.4' && matrix.dependencies == 'highest'
         run: vendor/bin/php-cs-fixer check --diff
 
       - name: Análise estática (Core + adapters)
@@ -108,21 +113,26 @@ jobs:
         run: ../../vendor/bin/phpunit --exclude-group runtime --order-by=random --random-order-seed=${{ github.run_id }}
 
       - name: Teste de mutação
-        if: matrix.dependencies == 'highest'
+        if: matrix.php == '8.4' && matrix.dependencies == 'highest'
         run: composer test:core:mutation
 
   orm-unit:
-    name: orm unit (sem banco)
+    name: orm unit (PHP ${{ matrix.php }}, sem banco)
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
 
     steps:
       - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif
-          coverage: pcov
+          coverage: none
 
       - name: Instala dependências
         run: composer install --prefer-dist --no-interaction --no-progress
@@ -132,7 +142,7 @@ jobs:
 
       - name: Suíte unitária NeoORM, outra ordem
         working-directory: packages/orm
-        run: ../../vendor/bin/phpunit -c phpunit.xml --testsuite unit --random-order-seed=${{ github.run_id }}
+        run: ../../vendor/bin/phpunit -c phpunit.xml --testsuite unit --order-by=random --random-order-seed=${{ github.run_id }}
 
       - name: Análise estática (NeoORM)
         run: composer test:types:orm
@@ -144,12 +154,13 @@ jobs:
         run: git diff --exit-code packages/orm/tests/Generated
 
   orm-integration:
-    name: orm integração (${{ matrix.dialect }})
+    name: orm integração (PHP ${{ matrix.php }}, ${{ matrix.dialect }})
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
+        php: ['8.4', '8.5', '8.6']
         dialect: [pgsql, mysql]
 
     services:
@@ -185,7 +196,7 @@ jobs:
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif
           coverage: none
 
@@ -198,7 +209,7 @@ jobs:
 
       - name: Integração, outra ordem
         working-directory: packages/orm
-        run: ../../vendor/bin/phpunit -c phpunit-${{ matrix.dialect }}.xml --testsuite integration --random-order-seed=${{ github.run_id }}
+        run: ../../vendor/bin/phpunit -c phpunit-${{ matrix.dialect }}.xml --testsuite integration --order-by=random --random-order-seed=${{ github.run_id }}
 
       - name: P3 — round-trip
         working-directory: packages/orm
@@ -249,15 +260,20 @@ jobs:
         run: docker compose logs fpm nginx frankenphp roadrunner swoole postgres mysql redis minio
 
   skeleton:
-    name: skeleton smoke
+    name: skeleton smoke (PHP ${{ matrix.php }})
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5', '8.6']
 
     steps:
       - uses: actions/checkout@v7
 
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
           extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif, sockets
           coverage: none
 

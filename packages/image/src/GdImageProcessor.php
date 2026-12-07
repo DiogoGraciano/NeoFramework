@@ -46,20 +46,12 @@ final readonly class GdImageProcessor implements ImageProcessorInterface
         // como bug: devolver erro tipado é melhor que um warning e `false`.
         if (!$image instanceof GdImage) throw new RuntimeException('O conteúdo enviado não é uma imagem reconhecível.');
 
-        try {
-            $image = $this->orient($image, $contents);
-            [$width, $height] = [imagesx($image), imagesy($image)];
-            $scale = min($maxWidth / $width, $maxHeight / $height, 1.0);
-            $target = $scale < 1.0 ? $this->scaled($image, (int) max(1, round($width * $scale)), (int) max(1, round($height * $scale))) : $image;
+        $image = $this->orient($image, $contents);
+        [$width, $height] = [imagesx($image), imagesy($image)];
+        $scale = min($maxWidth / $width, $maxHeight / $height, 1.0);
+        $target = $scale < 1.0 ? $this->scaled($image, (int) max(1, round($width * $scale)), (int) max(1, round($height * $scale))) : $image;
 
-            try {
-                return $this->encode($target);
-            } finally {
-                if ($target !== $image) imagedestroy($target);
-            }
-        } finally {
-            imagedestroy($image);
-        }
+        return $this->encode($target);
     }
 
     private function scaled(GdImage $image, int $width, int $height): GdImage
@@ -120,8 +112,6 @@ final readonly class GdImageProcessor implements ImageProcessorInterface
         };
 
         if (!$rotated instanceof GdImage || $rotated === $image) return $image;
-
-        imagedestroy($image);
 
         return $rotated;
     }

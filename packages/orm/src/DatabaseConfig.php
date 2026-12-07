@@ -6,6 +6,7 @@ namespace Diogodg\Neoorm;
 
 use InvalidArgumentException;
 use PDO;
+use Pdo\Mysql;
 
 /**
  * Configuração de banco como valor imutável.
@@ -156,11 +157,11 @@ final readonly class DatabaseConfig
      */
     private static function foundRows(?string $driver): array
     {
-        if ($driver !== 'mysql' || !defined('PDO::MYSQL_ATTR_FOUND_ROWS')) {
+        if ($driver !== 'mysql' || !class_exists(Mysql::class)) {
             return [];
         }
 
-        return [PDO::MYSQL_ATTR_FOUND_ROWS => true];
+        return [Mysql::ATTR_FOUND_ROWS => true];
     }
 
     public function connect(): PDO

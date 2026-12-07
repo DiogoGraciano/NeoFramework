@@ -578,7 +578,6 @@ class NeoFrameworkJobsTest extends TestCase
         // Force reset of singleton for testing
         $reflection = new \ReflectionClass(QueueManager::class);
         $property = $reflection->getProperty('instance');
-        $property->setAccessible(true);
         $property->setValue(null, null);
 
         // Set up mock env function if it doesn't exist
@@ -634,7 +633,6 @@ class NeoFrameworkJobsTest extends TestCase
         // Reset and set up QueueManager
         $reflection = new \ReflectionClass(QueueManager::class);
         $property = $reflection->getProperty('instance');
-        $property->setAccessible(true);
         $property->setValue(null, null);
 
         $queueManager = QueueManager::getInstance();
@@ -679,7 +677,6 @@ class NeoFrameworkJobsTest extends TestCase
         // Reset the QueueManager singleton instance
         $reflection = new \ReflectionClass(\NeoFramework\Core\Jobs\QueueManager::class);
         $property = $reflection->getProperty('instance');
-        $property->setAccessible(true);
         $property->setValue(null, null);
 
         // Schedule the job using the 'later' static method via reflection

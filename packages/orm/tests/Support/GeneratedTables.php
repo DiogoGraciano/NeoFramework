@@ -24,7 +24,7 @@ use Diogodg\Neoorm\Schema\ModelSchemaLoader;
  */
 final class GeneratedTables
 {
-    public const NAMESPACE = 'Tests\\Generated';
+    public const TARGET_NAMESPACE = 'Tests\\Generated';
 
     private function __construct()
     {
@@ -48,6 +48,6 @@ final class GeneratedTables
     {
         $loader = new ModelSchemaLoader(dirname(__DIR__) . '/App/Models', 'Tests\\App\\Models');
 
-        return (new Generator(self::NAMESPACE))->generate($loader->load());
+        return (new Generator(self::TARGET_NAMESPACE))->generate($loader->load());
     }
 }

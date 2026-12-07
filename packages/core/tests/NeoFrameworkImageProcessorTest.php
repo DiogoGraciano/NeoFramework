@@ -16,7 +16,6 @@ final class NeoFrameworkImageProcessorTest extends TestCase
         ob_start();
         imagepng($image);
         $bytes = (string) ob_get_clean();
-        imagedestroy($image);
 
         return Utils::streamFor($bytes);
     }
@@ -28,7 +27,6 @@ final class NeoFrameworkImageProcessorTest extends TestCase
         ob_start();
         imagejpeg($image, null, 90);
         $jpeg = (string) ob_get_clean();
-        imagedestroy($image);
 
         // APP1 mínimo com TIFF little-endian e a tag IFD0 Orientation. Assim
         // o teste verifica a rotação sem depender de fixture binária opaca.
