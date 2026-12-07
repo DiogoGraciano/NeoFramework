@@ -91,7 +91,7 @@ The Core exposes focused, stateless utilities: `Support\ProjectRoot`, `Support\P
 
 RoadRunner, OpenTelemetry, GD image processing and Brazilian document helpers
 are separate packages, so applications do not install runtime integrations they
-do not use. See [`packages/README.md`](packages/README.md) for their Composer
+do not use. See [`packages/README.md`](../README.md) for their Composer
 names and requirements.
 
 ## Roadmap

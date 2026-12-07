@@ -1,0 +1,10 @@
+includes:
+    - packages/core/phpstan.neon
+
+parameters:
+    paths:
+        - packages/core/src
+        - packages/roadrunner/src
+        - packages/opentelemetry/src
+        - packages/image/src
+        - packages/br-support/src

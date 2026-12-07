@@ -29,9 +29,14 @@ print_error() {
     echo -e "${RED}[ERROR]${NC} $1"
 }
 
+PHPUNIT_BIN="./vendor/bin/phpunit"
+if [ ! -x "$PHPUNIT_BIN" ] && [ -x "../../vendor/bin/phpunit" ]; then
+    PHPUNIT_BIN="../../vendor/bin/phpunit"
+fi
+
 # Check if PHPUnit is available
 check_phpunit() {
-    if ! command -v ./vendor/bin/phpunit &> /dev/null; then
+    if [ ! -x "$PHPUNIT_BIN" ]; then
         print_error "PHPUnit not found. Please run 'composer install' first."
         exit 1
     fi
@@ -67,7 +72,7 @@ show_help() {
 run_test_suite() {
     local suite=$1
     print_status "Running $suite tests..."
-    ./vendor/bin/phpunit --testsuite "$suite Tests"
+    "$PHPUNIT_BIN" --testsuite "$suite Tests"
 }
 
 # Main execution
@@ -77,7 +82,7 @@ main() {
     case "${1:-all}" in
         "all")
             print_status "Running all tests..."
-            ./vendor/bin/phpunit
+            "$PHPUNIT_BIN"
             ;;
         "request")
             run_test_suite "Request"
@@ -96,20 +101,20 @@ main() {
             ;;
         "coverage")
             print_status "Running tests with HTML coverage report..."
-            ./vendor/bin/phpunit --coverage-html coverage-html
+            "$PHPUNIT_BIN" --coverage-html coverage-html
             print_success "Coverage report generated in coverage-html/"
             ;;
         "coverage-text")
             print_status "Running tests with text coverage report..."
-            ./vendor/bin/phpunit --coverage-text
+            "$PHPUNIT_BIN" --coverage-text
             ;;
         "quick")
             print_status "Running tests without coverage..."
-            ./vendor/bin/phpunit --no-coverage
+            "$PHPUNIT_BIN" --no-coverage
             ;;
         "verbose")
             print_status "Running tests with verbose output..."
-            ./vendor/bin/phpunit --verbose
+            "$PHPUNIT_BIN" --verbose
             ;;
         "help"|"-h"|"--help")
             show_help

@@ -11,11 +11,14 @@ const guide = [
   { text: 'Filas e agendamentos', link: '/guide/queues-scheduling' },
 ]
 
+const repoName = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'NeoFramework-Core'
+const base = process.env.GITHUB_ACTIONS ? `/${repoName}/` : '/'
+
 export default defineConfig({
   lang: 'pt-BR',
   title: 'NeoFramework',
   description: 'Framework HTTP para PHP 8.4, baseado em PSRs.',
-  base: process.env.GITHUB_ACTIONS ? '/NeoFramework-Core/' : '/',
+  base,
   cleanUrls: true,
   lastUpdated: true,
   ignoreDeadLinks: [
@@ -25,7 +28,7 @@ export default defineConfig({
     ['meta', { name: 'theme-color', content: '#0b1020' }],
     ['meta', { property: 'og:title', content: 'NeoFramework — documentação' }],
     ['meta', { property: 'og:description', content: 'Framework HTTP para PHP 8.4, baseado em PSRs.' }],
-    ['link', { rel: 'icon', href: '/NeoFramework-Core/favicon.svg' }],
+    ['link', { rel: 'icon', href: `${base}favicon.svg` }],
   ],
   themeConfig: {
     logo: '/favicon.svg',

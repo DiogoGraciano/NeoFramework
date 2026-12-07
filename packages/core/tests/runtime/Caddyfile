@@ -4,7 +4,7 @@
 	# sorte sempre que duas caíssem em processos diferentes.
 	frankenphp {
 		worker {
-			file /var/www/html/tests/runtime/public/index.php
+			file /var/www/html/packages/core/tests/runtime/public/index.php
 			num 1
 		}
 	}
@@ -13,6 +13,6 @@
 }
 
 :8080 {
-	root /var/www/html/tests/runtime/public
+	root /var/www/html/packages/core/tests/runtime/public
 	php_server
 }

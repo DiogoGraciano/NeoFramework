@@ -70,7 +70,7 @@ return (new PhpCsFixer\Config())
     ])
     ->setFinder(
         PhpCsFixer\Finder::create()
-            ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/bin', __DIR__ . '/packages'])
+            ->in([__DIR__ . '/src', __DIR__ . '/tests', __DIR__ . '/bin'])
             ->name('*.php')
             ->name('neof')
             ->notPath('Jobs_Test')

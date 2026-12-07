@@ -1,8 +1,8 @@
-FROM neoframework-core-php:latest
+FROM neoframework-php:latest
 
 # Swoole é propositalmente uma imagem separada: o Core não exige a extensão e
 # aplicações FPM/FrankenPHP/RoadRunner não devem carregar um runtime extra.
 RUN pecl install swoole \
     && docker-php-ext-enable swoole
 
-CMD ["php", "/var/www/html/tests/runtime/worker-swoole.php"]
+CMD ["php", "/var/www/html/packages/core/tests/runtime/worker-swoole.php"]

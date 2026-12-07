@@ -18,8 +18,9 @@ use Diogodg\Neoorm\Console\Application;
 use Diogodg\Neoorm\Support\Output\EchoOutput;
 
 $autoloads = [
-    __DIR__ . '/../vendor/autoload.php',      // rodando dentro do próprio repositório
-    __DIR__ . '/../../../autoload.php',       // instalado como dependência
+    __DIR__ . '/../vendor/autoload.php',       // rodando dentro do próprio repositório (split)
+    __DIR__ . '/../../../vendor/autoload.php', // rodando dentro do monorepo
+    __DIR__ . '/../../../autoload.php',        // instalado como dependência
 ];
 
 foreach ($autoloads as $autoload) {

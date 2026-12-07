@@ -1,0 +1,278 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manifests:
+    name: manifests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif, gd, sockets
+          coverage: none
+
+      - name: Valida todos os composer.json
+        run: composer validate:packages
+
+  core:
+    name: core (${{ matrix.dependencies }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        dependencies: [lowest, highest]
+
+    env:
+      REDIS_HOST: 127.0.0.1
+      REDIS_PORT: '6379'
+      REDIS_PASSWORD: ''
+      AWS_ENDPOINT: http://127.0.0.1:9000
+      AWS_BUCKETNAME: neoframework-test
+      AWS_REGION: us-east-1
+      AWS_KEY: minioadmin
+      AWS_SECRET: minioadmin
+      DBHOST: 127.0.0.1
+
+    services:
+      redis:
+        image: redis:latest
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+      postgres:
+        image: postgres:17
+        ports: ['5432:5432']
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: neoorm_test
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif, gd, sockets, redis
+          coverage: pcov
+
+      - name: Instala dependências
+        uses: ramsey/composer-install@v3
+        with:
+          dependency-versions: ${{ matrix.dependencies }}
+
+      - name: Sobe MinIO para o contract test S3
+        run: |
+          docker run --detach --name minio --publish 9000:9000 \
+            --env MINIO_ROOT_USER=minioadmin \
+            --env MINIO_ROOT_PASSWORD=minioadmin \
+            minio/minio:RELEASE.2025-09-07T16-13-09Z server /data
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent --show-error http://127.0.0.1:9000/minio/health/live >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          docker logs minio
+          exit 1
+
+      - name: Estilo
+        run: vendor/bin/php-cs-fixer check --diff
+
+      - name: Análise estática (Core + adapters)
+        run: vendor/bin/phpstan analyse --configuration phpstan.neon --no-progress --memory-limit=1G
+
+      - name: Suíte Core + adapters
+        run: composer test:core
+
+      - name: Suíte Core + adapters em ordem aleatória
+        working-directory: packages/core
+        run: ../../vendor/bin/phpunit --exclude-group runtime --order-by=random --random-order-seed=${{ github.run_id }}
+
+      - name: Teste de mutação
+        if: matrix.dependencies == 'highest'
+        run: composer test:core:mutation
+
+  orm-unit:
+    name: orm unit (sem banco)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif
+          coverage: pcov
+
+      - name: Instala dependências
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Suíte unitária NeoORM
+        run: composer test:orm:unit
+
+      - name: Suíte unitária NeoORM, outra ordem
+        working-directory: packages/orm
+        run: ../../vendor/bin/phpunit -c phpunit.xml --testsuite unit --random-order-seed=${{ github.run_id }}
+
+      - name: Análise estática (NeoORM)
+        run: composer test:types:orm
+
+      - name: Golden files não mudaram
+        run: git diff --exit-code packages/orm/tests/__snapshots__
+
+      - name: DTOs gerados não mudaram
+        run: git diff --exit-code packages/orm/tests/Generated
+
+  orm-integration:
+    name: orm integração (${{ matrix.dialect }})
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        dialect: [pgsql, mysql]
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test_neoorm
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: test_neoorm
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -proot"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+
+    env:
+      DBHOST: 127.0.0.1
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif
+          coverage: none
+
+      - name: Instala dependências
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Integração
+        working-directory: packages/orm
+        run: ../../vendor/bin/phpunit -c phpunit-${{ matrix.dialect }}.xml --testsuite integration
+
+      - name: Integração, outra ordem
+        working-directory: packages/orm
+        run: ../../vendor/bin/phpunit -c phpunit-${{ matrix.dialect }}.xml --testsuite integration --random-order-seed=${{ github.run_id }}
+
+      - name: P3 — round-trip
+        working-directory: packages/orm
+        run: ../../vendor/bin/phpunit -c phpunit-${{ matrix.dialect }}.xml --group roundtrip
+
+      - name: P4 — convergência
+        working-directory: packages/orm
+        run: ../../vendor/bin/phpunit -c phpunit-${{ matrix.dialect }}.xml --group convergence
+
+      - name: Regressões dos bugs legados
+        working-directory: packages/orm
+        run: ../../vendor/bin/phpunit -c phpunit-${{ matrix.dialect }}.xml --group regression
+
+  runtimes:
+    name: runtimes persistentes
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Constrói a imagem PHP e os runtimes dependentes
+        run: |
+          docker compose build php fpm
+          docker compose build roadrunner swoole
+
+      - name: Sobe runtimes e infraestrutura real
+        run: docker compose up -d php postgres mysql redis minio fpm nginx frankenphp roadrunner swoole
+
+      - name: Instala dependências
+        run: docker compose exec -T php composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Reinicia os servidores e espera responderem
+        run: |
+          docker compose restart fpm nginx frankenphp roadrunner swoole
+          for url in http://localhost:8080/probe/echo/ping http://localhost:8081/probe/echo/ping http://localhost:8082/probe/echo/ping http://localhost:8083/probe/echo/ping; do
+            for attempt in $(seq 1 30); do
+              curl -sf "$url" >/dev/null && break
+              if [ "$attempt" -eq 30 ]; then echo "Runtime não respondeu: $url"; exit 1; fi
+              sleep 2
+            done
+          done
+
+      - name: Suíte em PHP-FPM e todos os runtimes
+        run: docker compose exec -T php composer test:core:runtime
+
+      - name: Logs dos servidores
+        if: failure()
+        run: docker compose logs fpm nginx frankenphp roadrunner swoole postgres mysql redis minio
+
+  skeleton:
+    name: skeleton smoke
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif, sockets
+          coverage: none
+
+      - name: Instala dependências do skeleton
+        working-directory: skeleton
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Valida o manifesto do skeleton
+        working-directory: skeleton
+        run: composer validate --no-check-publish
+
+      - name: Valida a sintaxe do skeleton
+        working-directory: skeleton
+        run: find App Config public -type f -name '*.php' -print0 | xargs -0 -r -n1 php -l
+
+      - name: Smoke test do CLI
+        working-directory: skeleton
+        run: php neof about --json

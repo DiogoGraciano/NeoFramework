@@ -9,7 +9,16 @@ declare(strict_types=1);
  * o ponto que os testes de runtime verificam: o que o bootstrap deixa vivo entre
  * requisições e o que o escopo tem que descartar.
  */
-require __DIR__ . '/../../../vendor/autoload.php';
+foreach ([
+    __DIR__ . '/../../../vendor/autoload.php',
+    __DIR__ . '/../../../../../vendor/autoload.php',
+] as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+
+        break;
+    }
+}
 
 use NeoFramework\Core\Application;
 use NeoFramework\Core\Kernel;

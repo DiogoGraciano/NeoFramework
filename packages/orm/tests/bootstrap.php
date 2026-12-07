@@ -17,4 +17,13 @@ $_ENV['NEOORM_DISABLE_DOTENV'] = '1';
 $_SERVER['NEOORM_DISABLE_DOTENV'] = '1';
 putenv('NEOORM_DISABLE_DOTENV=1');
 
-require __DIR__ . '/../vendor/autoload.php';
+foreach ([
+    __DIR__ . '/../vendor/autoload.php',
+    __DIR__ . '/../../../vendor/autoload.php',
+] as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+
+        break;
+    }
+}

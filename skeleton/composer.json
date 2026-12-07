@@ -12,14 +12,7 @@
     "repositories": [
         {
             "type": "path",
-            "url": "../NeoFramework-Core",
-            "options": {
-                "symlink": true
-            }
-        },
-        {
-            "type": "path",
-            "url": "../NeoORM",
+            "url": "../packages/*",
             "options": {
                 "symlink": true
             }

@@ -5,15 +5,6 @@ parameters:
     level: 5
     paths:
         - src
-        # O adapter do RoadRunner mora no repositório desde que o CI passou a
-        # exercitá-lo: fora dele, o namespace não existia no checkout e a suíte
-        # abortava inteira ao carregar o teste do adapter.
-        - packages/roadrunner/src
-        # Os adapters opcionais entram na análise pelo mesmo motivo: fora dela,
-        # um erro de tipo num pacote publicado só apareceria em produção.
-        - packages/opentelemetry/src
-        - packages/image/src
-        - packages/br-support/src
     excludePaths:
         analyseAndScan:
             - src/Commands

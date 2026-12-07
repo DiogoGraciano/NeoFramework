@@ -1,6 +1,8 @@
 /tests/ export-ignore
-/docker-compose.yml export-ignore
-/Dockerfile export-ignore
 /phpunit.xml export-ignore
 /tests-junit.xml export-ignore
 /run-tests.sh export-ignore
+/infection.json5 export-ignore
+/phpstan.neon export-ignore
+/phpstan-baseline.neon export-ignore
+/.php-cs-fixer.dist.php export-ignore

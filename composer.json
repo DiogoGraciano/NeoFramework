@@ -1,0 +1,188 @@
+{
+    "name": "diogodg/neoframework-monorepo",
+    "description": "Monorepo do ecossistema NeoFramework (Core, NeoORM, adapters oficiais e skeleton)",
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Diogo Graciano",
+            "email": "138625607+DiogoGraciano@users.noreply.github.com"
+        }
+    ],
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "ext-exif": "*",
+        "ext-intl": "*",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "ext-pdo": "*",
+        "adhocore/cli": "^1.9",
+        "filp/whoops": "^2.17",
+        "guzzlehttp/guzzle": "^7.15.2",
+        "guzzlehttp/psr7": "^2.7",
+        "league/flysystem": "^3.29",
+        "monolog/monolog": "^3.8",
+        "nesbot/carbon": "^3.8",
+        "peppeocchi/php-cron-scheduler": "^4.0",
+        "php-di/php-di": "^7.0",
+        "phpmailer/phpmailer": "^7.0",
+        "psr/container": "^2.0",
+        "psr/event-dispatcher": "^1.0",
+        "psr/http-factory": "^1.1",
+        "psr/http-message": "^2.0",
+        "psr/http-server-handler": "^1.0",
+        "psr/http-server-middleware": "^1.0",
+        "psr/log": "^3.0",
+        "respect/validation": "^2.4",
+        "symfony/cache": "^7.4.12",
+        "symfony/var-dumper": "^7.2",
+        "vlucas/phpdotenv": "^5.6"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.80",
+        "infection/infection": "^0.35.3",
+        "league/flysystem-aws-s3-v3": "^3.29",
+        "nyholm/psr7": "^1.8",
+        "open-telemetry/api": "^1.1",
+        "phpstan/phpstan": "^2.2.1",
+        "phpunit/phpunit": "^12.5.8",
+        "spiral/roadrunner-cli": "^2.6",
+        "spiral/roadrunner-http": "^4.0"
+    },
+    "replace": {
+        "diogodg/neoframework": "self.version",
+        "diogodg/neoframework-br-support": "self.version",
+        "diogodg/neoframework-image-gd": "self.version",
+        "diogodg/neoframework-opentelemetry": "self.version",
+        "diogodg/neoframework-roadrunner": "self.version",
+        "diogodg/neoorm": "self.version"
+    },
+    "autoload": {
+        "psr-4": {
+            "Diogodg\\Neoorm\\": "packages/orm/src/",
+            "NeoFramework\\BrSupport\\": "packages/br-support/src/",
+            "NeoFramework\\Core\\": "packages/core/src/",
+            "NeoFramework\\Image\\": "packages/image/src/",
+            "NeoFramework\\OpenTelemetry\\": "packages/opentelemetry/src/",
+            "NeoFramework\\RoadRunner\\": "packages/roadrunner/src/"
+        },
+        "files": [
+            "packages/core/src/helpers.php",
+            "packages/orm/src/Query/functions.php"
+        ]
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "App\\": "packages/core/tests/runtime/App/",
+            "Tests\\": [
+                "packages/core/tests/",
+                "packages/orm/tests/"
+            ]
+        }
+    },
+    "bin": [
+        "packages/core/bin/neof",
+        "packages/orm/bin/neoorm"
+    ],
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.0.x-dev"
+        }
+    },
+    "suggest": {
+        "aws/aws-sdk-php": "Required for the S3 disk of FileStorage",
+        "league/flysystem-aws-s3-v3": "Required for the S3 disk of FileStorage"
+    },
+    "config": {
+        "allow-plugins": {
+            "infection/extension-installer": true
+        },
+        "sort-packages": true
+    },
+    "scripts": {
+        "style:fix": "php-cs-fixer fix",
+        "test": [
+            "@test:orm:unit",
+            "@test:core"
+        ],
+        "test:all": [
+            "@test:style",
+            "@test:types",
+            "@test:orm:unit",
+            "@test:core"
+        ],
+        "test:core": "cd packages/core && ../../vendor/bin/phpunit --exclude-group runtime",
+        "test:core:coverage": [
+            "cd packages/core && php -d pcov.enabled=1 ../../vendor/bin/phpunit --exclude-group runtime --coverage-xml=build/coverage/coverage-xml --log-junit=build/coverage/junit.xml",
+            "php packages/core/bin/coverage-check.php packages/core/build/coverage/coverage-xml 90"
+        ],
+        "test:core:mutation": [
+            "@test:core:coverage",
+            "cd packages/core && ../../vendor/bin/infection --threads=max --coverage=build/coverage --skip-initial-tests --min-covered-msi=70"
+        ],
+        "test:core:runtime": "cd packages/core && ../../vendor/bin/phpunit --group runtime",
+        "test:orm": [
+            "@test:orm:unit",
+            "@test:orm:pgsql",
+            "@test:orm:mysql"
+        ],
+        "test:orm:convergence": [
+            "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-pgsql.xml --group convergence",
+            "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-mysql.xml --group convergence"
+        ],
+        "test:orm:coverage": "cd packages/orm && php -d pcov.enabled=1 ../../vendor/bin/phpunit --configuration phpunit.xml --testsuite unit --coverage-html build/coverage --coverage-clover build/clover.xml",
+        "test:orm:integration": [
+            "@test:orm:pgsql",
+            "@test:orm:mysql"
+        ],
+        "test:orm:mysql": "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-mysql.xml --testsuite integration",
+        "test:orm:pgsql": "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-pgsql.xml --testsuite integration",
+        "test:orm:query": [
+            "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-pgsql.xml --group query",
+            "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-mysql.xml --group query"
+        ],
+        "test:orm:regression": [
+            "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-pgsql.xml --group regression",
+            "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-mysql.xml --group regression"
+        ],
+        "test:orm:roundtrip": [
+            "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-pgsql.xml --group roundtrip",
+            "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit-mysql.xml --group roundtrip"
+        ],
+        "test:orm:snapshots": "cd packages/orm && UPDATE_SNAPSHOTS=1 ../../vendor/bin/phpunit --configuration phpunit.xml --testsuite unit",
+        "test:orm:unit": "cd packages/orm && ../../vendor/bin/phpunit --configuration phpunit.xml --testsuite unit",
+        "test:style": "php-cs-fixer check --diff",
+        "test:types": [
+            "@test:types:core",
+            "@test:types:orm"
+        ],
+        "test:types:core": "phpstan analyse --configuration phpstan.neon --memory-limit=1G",
+        "test:types:orm": "phpstan analyse --configuration packages/orm/phpstan.neon --memory-limit=1G",
+        "validate:packages": [
+            "@composer validate --strict",
+            "@composer --working-dir=packages/core validate --no-check-publish",
+            "@composer --working-dir=packages/orm validate --no-check-publish",
+            "@composer --working-dir=packages/br-support validate --no-check-publish",
+            "@composer --working-dir=packages/image validate --no-check-publish",
+            "@composer --working-dir=packages/opentelemetry validate --no-check-publish",
+            "@composer --working-dir=packages/roadrunner validate --no-check-publish",
+            "@composer --working-dir=skeleton validate --no-check-publish"
+        ]
+    },
+    "scripts-descriptions": {
+        "style:fix": "Aplica as regras do PHP CS Fixer no Core e nos adapters.",
+        "test": "Roda a suíte unitária da NeoORM e a suíte do Core (sem runtimes).",
+        "test:all": "Roda estilo, análise estática (Core + NeoORM) e testes.",
+        "test:core": "Roda a suíte do Core e dos adapters opcionais (sem o grupo runtime).",
+        "test:core:coverage": "Gera cobertura do Core e valida o piso de 90%.",
+        "test:core:mutation": "Roda cobertura + teste de mutação (Infection) no Core.",
+        "test:core:runtime": "Roda a suíte de runtimes persistentes (FPM, FrankenPHP, RoadRunner, Swoole).",
+        "test:orm": "Suíte completa da NeoORM (unitária + PostgreSQL + MySQL).",
+        "test:orm:unit": "Suíte unitária da NeoORM (sem banco).",
+        "test:style": "Verifica o estilo de código do Core e adapters com PHP CS Fixer.",
+        "test:types": "Roda PHPStan no Core + adapters (nível 5) e na NeoORM (nível 8).",
+        "validate:packages": "Valida todos os manifests composer.json do monorepo."
+    }
+}

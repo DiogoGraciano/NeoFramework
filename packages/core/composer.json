@@ -14,11 +14,7 @@
     "autoload-dev": {
         "psr-4": {
             "Tests\\": "tests",
-            "App\\": "tests/runtime/App",
-            "NeoFramework\\RoadRunner\\": "packages/roadrunner/src/",
-            "NeoFramework\\OpenTelemetry\\": "packages/opentelemetry/src/",
-            "NeoFramework\\Image\\": "packages/image/src/",
-            "NeoFramework\\BrSupport\\": "packages/br-support/src/"
+            "App\\": "tests/runtime/App"
         }
     },
     "authors": [
@@ -35,15 +31,6 @@
             "dev-main": "2.0.x-dev"
         }
     },
-    "repositories": [
-        {
-            "type": "path",
-            "url": "../NeoORM",
-            "options": {
-                "symlink": true
-            }
-        }
-    ],
     "minimum-stability": "dev",
     "prefer-stable": true,
     "require": {
@@ -53,7 +40,7 @@
         "ext-mbstring": "*",
         "ext-intl": "*",
         "ext-exif": "*",
-        "phpmailer/phpmailer": "^6.9",
+        "phpmailer/phpmailer": "^7.0",
         "diogodg/neoorm": "^2.0",
         "league/flysystem": "^3.29",
         "php-di/php-di": "^7.0",

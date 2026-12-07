@@ -2,7 +2,7 @@ version: '3'
 
 server:
   # Absoluto: o RoadRunner spawna o worker a partir do cwd DELE, não do arquivo.
-  command: 'php /var/www/html/tests/runtime/worker-roadrunner.php'
+  command: 'php /var/www/html/packages/core/tests/runtime/worker-roadrunner.php'
 
 http:
   address: 0.0.0.0:8081

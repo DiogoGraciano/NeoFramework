@@ -3,7 +3,16 @@
 declare(strict_types=1);
 
 /** Worker RoadRunner da aplicação-sonda. */
-require __DIR__ . '/../../vendor/autoload.php';
+foreach ([
+    __DIR__ . '/../../vendor/autoload.php',
+    __DIR__ . '/../../../../vendor/autoload.php',
+] as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+
+        break;
+    }
+}
 
 use NeoFramework\Core\Application;
 use NeoFramework\Core\Kernel;

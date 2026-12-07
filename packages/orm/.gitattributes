@@ -1,4 +1,5 @@
 /tests/ export-ignore
-/docker-compose.yml export-ignore
-/dockerFile export-ignore
 /phpunit.xml export-ignore
+/phpunit-pgsql.xml export-ignore
+/phpunit-mysql.xml export-ignore
+/phpstan.neon export-ignore

@@ -1,5 +1,5 @@
 {
-    "$schema": "vendor/infection/infection/resources/schema.json",
+    "$schema": "../../vendor/infection/infection/resources/schema.json",
     // Começa por Routing, HTTP e Validation: é onde uma condição invertida em
     // silêncio custa mais — uma rota que passa a casar o que não devia, um
     // header condicional que responde 200 no lugar de 304, uma regra que
