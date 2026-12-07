@@ -1,6 +1,7 @@
 # NeoFramework
 
-Monorepo oficial do ecossistema **NeoFramework** para PHP 8.4+, unificando o
+Monorepo oficial do ecossistema **NeoFramework** para PHP 8.4+ (testado em 8.4, 8.5 e 8.6),
+publicado no Packagist como **`neoframework/neoframework`** e unificando o
 Core, a NeoORM, os adapters opcionais e o skeleton de aplicação sob um único
 repositório (`DiogoGraciano/NeoFramework`), um `composer.json` raiz e um
 pipeline de CI compartilhado.
@@ -9,9 +10,27 @@ pipeline de CI compartilhado.
 > `DiogoGraciano/NeoORM` foram mantidos como arquivos públicos somente leitura;
 > todo o histórico de commits deles foi preservado aqui.
 
+## Instalação
+
+```bash
+composer require neoframework/neoframework
+```
+
+O pacote entrega o Core, a NeoORM e os adapters oficiais (substituindo os nomes
+antigos `diogodg/neoframework`, `diogodg/neoorm` e `diogodg/neoframework-*` via
+`replace`), além dos binários `vendor/bin/neof` e `vendor/bin/neoorm`.
+
+Adapters que dependem de SDKs ou extensões externas só exigem instalar a
+dependência correspondente quando usados:
+
+- **S3 (`FileStorage`):** `league/flysystem-aws-s3-v3`
+- **Imagens (`GdImageProcessor`):** extensão PHP `ext-gd`
+- **OpenTelemetry:** `open-telemetry/api`
+- **RoadRunner:** `spiral/roadrunner-http` e `nyholm/psr7`
+
 ## Estrutura do repositório
 
-| Diretório | Pacote Composer | Responsabilidade |
+| Diretório | Pacote interno (`replace`) | Responsabilidade |
 |---|---|---|
 | [`packages/core`](packages/core) | `diogodg/neoframework` | Kernel HTTP, roteamento, validação, filas e CLI `neof` |
 | [`packages/orm`](packages/orm) | `diogodg/neoorm` | ORM relacional, query builder tipado, schema e migrações (`neoorm`) |
@@ -19,7 +38,7 @@ pipeline de CI compartilhado.
 | [`packages/opentelemetry`](packages/opentelemetry) | `diogodg/neoframework-opentelemetry` | Métricas e traces OpenTelemetry |
 | [`packages/image`](packages/image) | `diogodg/neoframework-image-gd` | Resize, EXIF e reencode WebP via GD |
 | [`packages/br-support`](packages/br-support) | `diogodg/neoframework-br-support` | Utilitários de CPF, CNPJ, CEP e DRE |
-| [`skeleton`](skeleton) | `neoframework/neoframework` | Esqueleto inicial de aplicação NeoFramework |
+| [`skeleton`](skeleton) | `neoframework/skeleton` | Esqueleto inicial de aplicação NeoFramework (uso local/referência) |
 
 ## Desenvolvimento local
 

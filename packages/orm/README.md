@@ -26,7 +26,7 @@ reprova `$u->emial` antes de você rodar.
 ## Instalação
 
 ```bash
-composer require diogodg/neoorm
+composer require neoframework/neoframework
 ```
 
 `.env` na raiz do projeto:

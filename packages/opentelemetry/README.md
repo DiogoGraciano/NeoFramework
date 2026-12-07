@@ -4,7 +4,7 @@ Adapter opcional dos contratos de métricas e tracing do NeoFramework Core para
 a API do OpenTelemetry.
 
 ```bash
-composer require diogodg/neoframework-opentelemetry
+composer require neoframework/neoframework open-telemetry/api
 ```
 
 ```php

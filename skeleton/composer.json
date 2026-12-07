@@ -1,6 +1,6 @@
 {
-    "name": "neoframework/neoframework",
-    "description": "Neoframework",
+    "name": "neoframework/skeleton",
+    "description": "Esqueleto de aplicação NeoFramework",
     "license": "MIT",
     "type": "project",
     "autoload": {

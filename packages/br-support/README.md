@@ -3,7 +3,7 @@
 Helpers brasileiros opcionais e independentes do Core:
 
 ```bash
-composer require diogodg/neoframework-br-support
+composer require neoframework/neoframework
 ```
 
 ```php

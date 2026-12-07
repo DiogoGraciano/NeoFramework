@@ -17,11 +17,15 @@ declare(strict_types=1);
 use Diogodg\Neoorm\Console\Application;
 use Diogodg\Neoorm\Support\Output\EchoOutput;
 
-$autoloads = [
-    __DIR__ . '/../vendor/autoload.php',       // rodando dentro do próprio repositório (split)
+$autoloads = array_filter([
+    isset($GLOBALS['_composer_autoload_path']) && is_string($GLOBALS['_composer_autoload_path'])
+        ? $GLOBALS['_composer_autoload_path']
+        : null,
+    __DIR__ . '/../../../../../autoload.php',  // instalado como dependência (monorepo)
+    __DIR__ . '/../../../autoload.php',        // instalado como dependência (split)
     __DIR__ . '/../../../vendor/autoload.php', // rodando dentro do monorepo
-    __DIR__ . '/../../../autoload.php',        // instalado como dependência
-];
+    __DIR__ . '/../vendor/autoload.php',       // rodando dentro do próprio repositório (split)
+]);
 
 foreach ($autoloads as $autoload) {
     if (is_file($autoload)) {

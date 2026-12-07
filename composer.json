@@ -1,7 +1,18 @@
 {
-    "name": "diogodg/neoframework-monorepo",
-    "description": "Monorepo do ecossistema NeoFramework (Core, NeoORM, adapters oficiais e skeleton)",
+    "name": "neoframework/neoframework",
+    "description": "Ecossistema NeoFramework para PHP 8.4+ (Core, NeoORM e adapters oficiais)",
     "type": "library",
+    "keywords": [
+        "framework",
+        "php",
+        "orm",
+        "http",
+        "psr-7",
+        "psr-15",
+        "neoframework",
+        "neoorm"
+    ],
+    "homepage": "https://github.com/DiogoGraciano/NeoFramework",
     "license": "MIT",
     "authors": [
         {
@@ -9,7 +20,11 @@
             "email": "138625607+DiogoGraciano@users.noreply.github.com"
         }
     ],
-    "minimum-stability": "dev",
+    "support": {
+        "issues": "https://github.com/DiogoGraciano/NeoFramework/issues",
+        "source": "https://github.com/DiogoGraciano/NeoFramework"
+    },
+    "minimum-stability": "stable",
     "prefer-stable": true,
     "require": {
         "php": ">=8.4",
@@ -93,7 +108,11 @@
     },
     "suggest": {
         "aws/aws-sdk-php": "Required for the S3 disk of FileStorage",
-        "league/flysystem-aws-s3-v3": "Required for the S3 disk of FileStorage"
+        "ext-gd": "Required for NeoFramework\\Image\\GdImageProcessor",
+        "league/flysystem-aws-s3-v3": "Required for the S3 disk of FileStorage",
+        "nyholm/psr7": "Required for the NeoFramework\\RoadRunner worker adapter",
+        "open-telemetry/api": "Required for the NeoFramework\\OpenTelemetry adapter",
+        "spiral/roadrunner-http": "Required for the NeoFramework\\RoadRunner worker adapter"
     },
     "config": {
         "allow-plugins": {

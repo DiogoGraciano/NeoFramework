@@ -13,7 +13,8 @@ Cada diretório possui `composer.json` próprio, sem dependência circular.
 | `packages/image` | `diogodg/neoframework-image-gd` | resize, EXIF e reencode WebP | Core, `ext-gd`, `ext-exif` |
 | `packages/br-support` | `diogodg/neoframework-br-support` | CPF, CNPJ, CEP e DRE | PHP apenas |
 
-O Core não requer nenhum dos adapters opcionais. Na raiz do monorepo todos os
-pacotes são carregados pelo `composer.json` raiz (`replace`), enquanto aplicações
-baseadas em `skeleton/` ou instaladas via Packagist escolhem apenas os pacotes de
-que precisam.
+O Core não requer nenhum dos adapters opcionais. Todos os módulos abaixo são
+distribuídos juntos no pacote Packagist `neoframework/neoframework` (que declara
+todos estes pacotes em `replace`). Para usar um adapter com dependência externa
+(RoadRunner, OpenTelemetry ou GD), basta instalar o respectivo pacote/extensão
+sugerido no `composer.json` raiz.

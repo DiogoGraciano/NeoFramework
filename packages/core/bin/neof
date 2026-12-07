@@ -12,6 +12,8 @@ declare(strict_types=1);
 // nenhuma, `route:cache` gravava um mapa vazio e a aplicação respondia 404 em tudo.
 if (isset($GLOBALS['_composer_autoload_path']) && \file_exists($GLOBALS['_composer_autoload_path'])) {
     require $GLOBALS['_composer_autoload_path'];
+} elseif (\file_exists(__DIR__ . '/../../../../../autoload.php')) {
+    require __DIR__ . '/../../../../../autoload.php';
 } elseif (\file_exists(__DIR__ . '/../../../autoload.php')) {
     require __DIR__ . '/../../../autoload.php';
 } elseif (\file_exists(__DIR__ . '/../../autoload.php')) {
