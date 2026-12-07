@@ -13,10 +13,60 @@ return [
 ```
 
 Use `SessionGuard` para autenticação web. `login()` rotaciona o ID da sessão e o
-token CSRF; `logout()` invalida a sessão inteira. Para APIs, `BearerTokenGuard`
-emite tokens opacos de 256 bits, guarda somente o SHA-256, aceita expiração, escopos,
-revogação e refresh. A persistência é uma implementação de `TokenRepositoryInterface`;
-`InMemoryTokenRepository` é exclusivamente útil para testes.
+token CSRF; `logout()` invalida a sessão inteira; `attempt()` integra automaticamente
+o `LoginThrottle` ao login. Para APIs, `BearerTokenGuard` emite tokens opacos de
+256 bits, guarda somente o SHA-256, aceita expiração, escopos, revogação e refresh.
+
+## Persistência de tokens em banco (`PdoTokenRepository`)
+
+`InMemoryTokenRepository` serve apenas para testes. Em produção, use o
+`PdoTokenRepository` incluído no Core — compatível com PostgreSQL, MySQL e SQLite,
+sem acoplamento ao ORM:
+
+```php
+// Config/auth.php
+return [
+    'tokens' => [
+        'driver' => env('AUTH_TOKENS_DRIVER', 'pdo'),
+        'table' => env('AUTH_TOKENS_TABLE', 'auth_access_tokens'),
+    ],
+];
+```
+
+Quando `auth.tokens.driver` é `'pdo'`, o container resolve automaticamente o `\PDO`
+registrado (ou `Diogodg\Neoorm\Connection::getConnection()` quando a NeoORM está presente).
+Você também pode criar a tabela com `$repo->ensureTable()` ou embutir o DDL retornado por
+`PdoTokenRepository::schemaStatements($driver, $table)` em uma migração. O repositório
+oferece ainda `revokeAllForIdentity()` e `pruneExpired()`.
+
+## Adapter JWT opcional (`JwtService` e `JwtGuard`)
+
+O Core oferece um guard opcional de **JWT** (HMAC `HS256`, `HS384`, `HS512`, sem
+dependências externas), desligado por padrão para preservar tokens opacos como padrão:
+
+```php
+// Config/auth.php
+return [
+    'jwt' => [
+        'enabled' => env('AUTH_JWT_ENABLED', true),
+        'secret' => (string) env('AUTH_JWT_SECRET', ''), // mínimo 32 bytes
+        'algorithm' => env('AUTH_JWT_ALGORITHM', 'HS256'),
+        'issuer' => env('AUTH_JWT_ISSUER'),
+        'audience' => env('AUTH_JWT_AUDIENCE'),
+        'ttl' => (int) (env('AUTH_JWT_TTL') ?: 3600),
+        'leeway' => (int) (env('AUTH_JWT_LEEWAY') ?: 0),
+        'stateless' => env('AUTH_JWT_STATELESS', false),
+    ],
+];
+```
+
+Com `auth.jwt.enabled = true`, o guard `'jwt'` é registrado no `GuardRegistry` e pode ser
+exigido em rotas via `#[Authenticated('jwt', scopes: ['orders:write'])]`:
+
+- **`JwtService`** impõe allowlist explícita de algoritmo (imune a `alg: none` e key confusion),
+  comparação em tempo constante (`hash_equals`) e validação de `exp`, `nbf`, `iat`, `iss`, `aud` e `sub`.
+- **`JwtGuard`** suporta resolução de identidade via `UserProviderInterface` (padrão) ou modo
+  `stateless` (`SimpleIdentity` a partir do `sub`) e revogação por `jti`/hash sobre `TokenRepositoryInterface`.
 
 ```php
 #[Authenticated]
@@ -80,9 +130,11 @@ O bloqueio conta em **duas dimensões**, porque uma só não cobre os dois ataqu
 | identificador | atacante distribuído por muitos IPs varrendo **uma** conta |
 | IP | um host varrendo **muitas** contas |
 
-Um login que dá certo zera as duas. Sem isso, um escritório atrás de um NAT derrubaria
-o próprio acesso. Enquanto bloqueado, `$verify` **não é chamado**: não se chega ao
-`password_verify`, que é o custo de CPU que o ataque quer provocar.
+Um login bem-sucedido zera apenas o contador do **identificador**, mantendo o contador
+do IP intacto — evitando que um atacante autentique em uma conta própria para resetar
+seu bloqueio de IP durante uma varredura de credenciais. Enquanto bloqueado, `$verify`
+**não é chamado**: não se chega ao `password_verify`, que é o custo de CPU que o ataque
+quer provocar.
 
 O identificador é normalizado (minúsculas, sem espaços nas pontas) e reduzido a hash
 antes de virar chave — `Foo@Bar.com` e `foo@bar.com` são a mesma conta, e o e-mail cru

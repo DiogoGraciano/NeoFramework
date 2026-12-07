@@ -113,8 +113,8 @@ início: o crescimento das primeiras centenas é bootstrap preenchendo cache e
 opcache, e reprovar por causa dele seria ruído.
 
 ```bash
-docker compose up -d php postgres redis minio fpm nginx frankenphp roadrunner swoole
-docker compose exec php vendor/bin/phpunit --group runtime
+docker compose up -d php postgres mysql redis minio fpm nginx frankenphp roadrunner swoole
+docker compose exec php composer test:core:runtime
 ```
 
 No CI é um job separado, porque exige os quatro servidores e PostgreSQL, Redis,

@@ -70,8 +70,7 @@ Legenda: ✅ feito · 🟡 parcial · ⬜ pendente
 
 ## 4.1 Estado atual
 
-Baseline verificável em qualquer commit: `composer test:all` — **582 testes, 12.350 asserções,
-zero pulados**, PHPStan limpo, style limpo e suíte verde em ordem aleatória.
+Baseline verificável em qualquer commit: `composer test:all` — **577 testes no Core (4.218 asserções, zero pulados)**, **1.538 testes unitários na NeoORM (4.913 asserções)** e **196 testes de integração (PostgreSQL + MySQL)**, PHPStan limpo (**0 erros e 0 baseline** no Core e nível 8 na NeoORM), style limpo e suíte verde em ordem aleatória.
 
 A suíte roda em `docker compose exec php`. A imagem carrega `intl` com `icu-data-full`:
 sem os dados de locale o `intl` existe e formata tudo como `en_US` — uma falha que passa
@@ -87,7 +86,7 @@ PSR-3 no logger.
 
 | Item | Estado |
 |---|---|
-| PHPStan 2 no Core | ✅ nível 5, com baseline de 6 erros legados |
+| PHPStan 2 no Core | ✅ nível 5, **0 erros e 0 baseline** (incluindo `src/Commands`) |
 | `declare(strict_types=1)` | ✅ em `src/` e agora também em `tests/` — 12 arquivos de teste não tinham |
 | Ordem aleatória no CI | ✅ |
 | Scripts Composer | ✅ `test`, `test:types`, `test:style`, `style:fix`, `test:all` |
@@ -170,6 +169,7 @@ O metadata compilado completa o caminho:
 | Regras de validação | ✅ `#[Rule]` alcança o catálogo do motor; `ValidatorInterface` isola a biblioteca |
 | DTOs aninhados, listas e datas | ✅ `#[ListOf]`, DTOs readonly e RFC 3339/`Y-m-d`; erros usam caminhos indexados |
 | Metadata cache compilável | ✅ `DtoMetadata` + `neof dto:cache`; plano por classe, sem Reflection no bind |
+| OpenAPI 3.1 | ✅ `OpenApiGenerator`, `OpenApiSchemaBuilder`, `OpenApiDocument`, atributos `#[OpenApi*]` e `neof openapi:export` |
 
 O critério de aceite da §10 — "passwords, tokens e campos marcados como sensíveis não aparecem
 no erro/log" — está cumprido: o valor recusado nunca entra na resposta de validação e o campo
@@ -181,11 +181,13 @@ na resposta 422. Há teste de regressão.
 
 O Core agora expõe contratos independentes de ORM para identidade, provider, guard,
 tokens e policies. `SessionGuard` rotaciona a sessão e o CSRF no login e invalida a
-sessão no logout. `BearerTokenGuard` emite somente tokens opacos, persiste hash SHA-256,
-tem expiração, escopos, revogação e refresh. `#[Authenticated]`, `#[Authorize]` e
-`#[CurrentUser]` integram esses contratos às actions; 401 e 403 seguem Problem Details.
-`TestClient::actingAs()` isola a identidade por cliente, e policies são testáveis fora
-do HTTP. Veja `docs/AUTH.md` para a integração da aplicação.
+sessão no logout. `BearerTokenGuard` emite somente tokens opacos, persiste hash SHA-256
+(com `PdoTokenRepository` pronto para PostgreSQL, MySQL e SQLite), tem expiração, escopos,
+revogação e refresh. O adapter opcional `JwtService`/`JwtGuard` (HS256/HS384/HS512) ativa-se
+em `Config/auth.php` sem virar padrão. `#[Authenticated]`, `#[Authorize]` e `#[CurrentUser]`
+integram esses contratos às actions; 401 e 403 seguem Problem Details. `TestClient::actingAs()`
+isola a identidade por cliente, e policies são testáveis fora do HTTP. Veja `docs/AUTH.md` para
+a integração da aplicação.
 
 ### Fase 6 — ✅
 
@@ -1043,9 +1045,8 @@ e zera no sucesso; as duas camadas se somam.
 
 ## Encerramento técnico
 
-Todas as entregas deste roadmap estão implementadas e incluídas na suíte local,
-inclusive os adapters opcionais e os probes de runtime persistente. O único passo
-externo para deixar o workflow verde no GitHub é publicar a NeoORM 2: o Core exige
-`diogodg/neoorm: ^2.0`, enquanto o Packagist ainda oferece apenas 1.x e a branch
-remota da NeoORM está atrás da cópia local. O workflow já faz checkout dos dois
-repositórios lado a lado; depois do push/publicação, não requer mudança de código.
+Todas as entregas deste roadmap estão implementadas e unificadas no monorepo
+`DiogoGraciano/NeoFramework`, publicado como `neoframework/neoframework` com Core,
+NeoORM, adapters opcionais (`roadrunner`, `opentelemetry`, `image`, `br-support`) e
+`skeleton/` sob o mesmo pipeline de CI. O baseline do PHPStan foi zerado e a análise
+cobre também `src/Commands/`.

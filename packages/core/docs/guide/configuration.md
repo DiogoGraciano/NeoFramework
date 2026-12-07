@@ -19,7 +19,9 @@ Configuração é código PHP versionado em `Config/`, com segredos e diferença
 | `rate_limit.php` | políticas, store e estratégia de limite |
 | `events.php` | listeners por evento |
 | `container.php` | bindings próprios da aplicação |
-| `template.php` e `vite*.php` | templates e assets |
+| `auth.php` | bloqueio de login, driver de tokens (`memory`/`pdo`) e JWT opcional |
+| `runtime.php` | serviços stateful limpos entre requisições em runtimes persistentes |
+| `template.php` e `vite*.php` | cache/auto-escape de templates e assets |
 
 ## Ambiente
 

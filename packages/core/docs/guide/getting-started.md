@@ -4,11 +4,11 @@ O NeoFramework exige PHP 8.4 e Composer. O caminho mais direto é usar o [skelet
 
 ## Criar a aplicação
 
-Clone o skeleton e instale as dependências:
+Clone o repositório e comece a partir do diretório `skeleton/` (ou instale `neoframework/neoframework` em um projeto Composer):
 
 ```bash
-git clone https://github.com/DiogoGraciano/NeoFramework meu-projeto
-cd meu-projeto
+git clone https://github.com/DiogoGraciano/NeoFramework
+cd NeoFramework/skeleton
 composer install
 cp .env.example .env
 ```

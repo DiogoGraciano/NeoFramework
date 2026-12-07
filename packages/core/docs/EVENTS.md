@@ -53,6 +53,7 @@ ela, um alerta ligado a `JobFailed` dispararia em toda falha transitória.
 | Evento | Quando | Carrega |
 |---|---|---|
 | `MigrationApplied` | por migração aplicada | tag, nº de statements, `dryRun`, `resumed` |
+| `MigrationReverted` | por migração revertida em `migration:down` | tag, nº de statements, `dryRun`, `source` |
 | `UserAuthenticated` | guard estabeleceu identidade | identidade, guard |
 | `UserLoggedOut` | sessão ou token invalidado | identidade (ou null), guard |
 | `LoginFailed` | credencial não conferiu | identificador tentado, IP |

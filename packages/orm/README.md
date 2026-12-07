@@ -1,7 +1,7 @@
 # NeoORM
 
-Data mapper para MySQL e PostgreSQL, com **consulta tipada** e migrações versionadas em
-arquivo.
+Data mapper para MySQL, PostgreSQL e SQLite 3, com **consulta tipada** e migrações versionadas em
+arquivo (com `migration:up` e `migration:down`).
 
 ```php
 use Diogodg\Neoorm\Query\Database;
@@ -32,10 +32,10 @@ composer require neoframework/neoframework
 `.env` na raiz do projeto:
 
 ```env
-DRIVER=mysql            # ou pgsql
-DBHOST=localhost
-DBPORT=3306
-DBNAME=db
+DRIVER=mysql            # mysql, pgsql ou sqlite
+DBHOST=localhost        # ignorado no sqlite
+DBPORT=3306             # ignorado no sqlite
+DBNAME=db               # no sqlite: caminho do arquivo (.sqlite) ou :memory:
 DBCHARSET=utf8mb4
 DBUSER=root
 DBPASSWORD=
@@ -502,9 +502,10 @@ Mudança de schema é **arquivo versionado no repositório**: seus models são c
 antes de tocar em ambiente nenhum.
 
 ```bash
-vendor/bin/neoorm migration:generate --name=add_slug   # escreve o .sql + snapshot + journal
-vendor/bin/neoorm migration:up                         # aplica o pendente
-vendor/bin/neoorm db:check                             # sai 0 só se models, snapshot e banco concordarem
+vendor/bin/neoorm migration:generate --name=add_slug --down  # escreve .sql (+ .down.sql) + snapshot + journal
+vendor/bin/neoorm migration:up                               # aplica o pendente
+vendor/bin/neoorm migration:down --step=1                    # reverte a última migração aplicada
+vendor/bin/neoorm db:check                                   # sai 0 só se models, snapshot e banco concordarem
 ```
 
 `migration:generate` **não abre conexão**. Ele compara dois arquivos JSON e escreve SQL, o
@@ -520,6 +521,7 @@ Migrations/
     journal.json              <- commitado
     meta/0000_snapshot.json   <- commitado
   mysql/  (mesmo layout)
+  sqlite/ (mesmo layout)
 ```
 
 Tudo é código-fonte. O snapshot é a única entrada do differ — fora do repositório, dois
@@ -533,8 +535,9 @@ collation só existem no MySQL.
 | Comando | O que toca |
 |---|---|
 | `generate:types [--check] [--dry-run]` | arquivos gerados. Sem banco |
-| `migration:generate [--name=x] [--empty] [--rename=a:b] [--allow-destructive] [--dry-run]` | arquivos do repositório. Sem banco |
+| `migration:generate [--name=x] [--empty] [--down] [--rename=a:b] [--allow-destructive] [--dry-run]` | arquivos do repositório. Sem banco |
 | `migration:up [--to=tag] [--step=n] [--dry-run]` | o banco |
+| `migration:down [--to=tag\|base] [--step=n] [--dry-run]` | reverte no banco (via `.down.sql` ou snapshots) |
 | `migration:status` | lê os dois. Sai 1 se houver inconsistência |
 | `db:check [--strict]` | lê tudo. **O gate de CI** |
 | `db:push [--dry-run] [--allow-destructive]` | o banco, sem arquivo. Só desenvolvimento |
@@ -544,15 +547,20 @@ collation só existem no MySQL.
 
 Dentro do NeoFramework os mesmos nomes valem em `php neof`.
 
-### Não há migração `down`
+### Reversão de migrações (`migration:down`)
 
-De propósito. Um `down` automático sugere uma reversibilidade que não existe: um
-`DROP COLUMN` desfeito recria a coluna **vazia**, e o dado não volta. Em desenvolvimento se
-usa `db:reset`; em produção se escreve uma migração corretiva para frente.
+`migration:down` reverte migrações aplicadas da mais recente para a mais antiga, usando o
+arquivo `{NNNN}_{tag}.down.sql` quando presente (gerado opcionalmente com `--down` ou escrito
+à mão) ou calculando automaticamente o diff reverso a partir dos snapshots versionados
+(incluindo a inversão de renames gravados em `SnapshotMeta`).
+
+> Lembrete importante: reverter um `DROP COLUMN` ou `DROP TABLE` recria a estrutura vazia —
+> dados já descartados não voltam sem backup. Em produção, prefira migrações corretivas
+> para frente quando houver perda de dados envolvida.
 
 ### A atomicidade é assimétrica, e isso não é escondido
 
-- **PostgreSQL** tem DDL transacional. Uma migração é *atômica*: ela e o registro dela
+- **PostgreSQL** e **SQLite** têm DDL transacional. Uma migração é *atômica*: ela e o registro dela
   commitam juntos, ou nada acontece.
 - **MySQL** commita implicitamente a cada statement de DDL, então transação não é possível.
   Em vez de fingir, o runner grava `applied_index` depois de cada statement e a migração

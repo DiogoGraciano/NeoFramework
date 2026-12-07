@@ -35,7 +35,8 @@ export default defineConfig({
     siteTitle: 'NeoFramework',
     nav: [
       { text: 'Guia', link: '/guide/getting-started', activeMatch: '^/guide/' },
-      { text: 'Referência', link: '/ROUTING', activeMatch: '^/(ROUTING|VALIDATION|RESPONSES|AUTH|RATE_LIMITING|UPLOADS|EVENTS|OBSERVABILITY|RUNTIMES|TESTING|COMPATIBILITY)' },
+      { text: 'Referência', link: '/ROUTING', activeMatch: '^/(ROUTING|VALIDATION|OPENAPI|RESPONSES|AUTH|RATE_LIMITING|UPLOADS|EVENTS|OBSERVABILITY|RUNTIMES|TESTING|COMPATIBILITY)' },
+      { text: 'NeoORM', link: '/orm/', target: '_self' },
       { text: 'GitHub ↗', link: 'https://github.com/DiogoGraciano/NeoFramework' },
     ],
     sidebar: [
@@ -49,6 +50,7 @@ export default defineConfig({
         items: [
           { text: 'Roteamento', link: '/ROUTING' },
           { text: 'Validação e DTOs', link: '/VALIDATION' },
+          { text: 'OpenAPI 3.1', link: '/OPENAPI' },
           { text: 'Respostas e streaming', link: '/RESPONSES' },
           { text: 'Autenticação e autorização', link: '/AUTH' },
           { text: 'Rate limiting', link: '/RATE_LIMITING' },

@@ -4,8 +4,9 @@
 <div class="shell"><aside class="sidebar" aria-label="Nesta documentação"><div class="group"><p>Introdução</p><a href="getting-started.html">Começar</a><a href="schema.html">Schema e tipos</a><a href="queries.html">Consultas</a><a aria-current="page" href="migrations.html">Migrações</a><a href="reference.html">Referência</a></div><div class="group"><p>Projeto</p><a href="https://github.com/DiogoGraciano/NeoORM">Repositório</a><a href="https://github.com/DiogoGraciano/NeoORM/blob/main/UPGRADE.md">Upgrade 1.x → 2.0</a></div></aside>
 <main class="article" id="conteudo"><p class="eyebrow">Histórico do schema</p><h1>Mude o banco por arquivos que podem ser revisados</h1><p class="lead">Models descrevem o estado desejado. Migrações registram a transição entre estados. O NeoORM compara snapshots, gera SQL específico por dialeto e detecta divergências antes de um deploy.</p>
 <h2 id="workflow">Fluxo recomendado</h2><div class="steps"><ol><li>Altere um ou mais models.</li><li>Rode <code>generate:types</code> e revise o código gerado.</li><li>Gere a migração, revise o SQL, o journal e o snapshot.</li><li>Aplique localmente com <code>migration:up</code>.</li><li>Rode <code>db:check --strict</code> e comite todos os arquivos.</li></ol></div><pre><code>vendor/bin/neoorm generate:types
-vendor/bin/neoorm migration:generate --name=add_slug
+vendor/bin/neoorm migration:generate --name=add_slug --down
 vendor/bin/neoorm migration:up
+vendor/bin/neoorm migration:down --step=1
 vendor/bin/neoorm db:check --strict</code></pre><p><code>migration:generate</code> não conecta ao banco: ele compara arquivos JSON e produz SQL. Isso permite revisar a alteração e executá-la no CI sem serviço de banco.</p>
 <h2 id="layout">O que entra no repositório</h2><pre><code>Migrations/
   mysql/
@@ -32,6 +33,8 @@ vendor/bin/neoorm migration:generate --name=preview --dry-run</code></pre><p><co
 vendor/bin/neoorm migration:up --to=add_slug
 vendor/bin/neoorm migration:up --step=1
 vendor/bin/neoorm migration:up --dry-run
+vendor/bin/neoorm migration:down --step=1
+vendor/bin/neoorm migration:down --to=base --dry-run
 
 vendor/bin/neoorm migration:status
 vendor/bin/neoorm db:check

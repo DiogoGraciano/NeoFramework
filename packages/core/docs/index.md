@@ -11,7 +11,7 @@ hero:
       link: /guide/getting-started
     - theme: alt
       text: Ver no GitHub
-      link: https://github.com/DiogoGraciano/NeoFramework-Core
+      link: https://github.com/DiogoGraciano/NeoFramework
 
 features:
   - icon: ⟶
@@ -39,4 +39,4 @@ features:
 Comece pelo [guia de instalação](/guide/getting-started), conheça a [estrutura de um projeto](/guide/project-structure) e siga para [controllers](/guide/controllers). A referência detalha os contratos de produção: [roteamento](/ROUTING), [validação](/VALIDATION), [autenticação](/AUTH), [observabilidade](/OBSERVABILITY) e [runtimes](/RUNTIMES).
 
 > [!TIP]
-> O NeoFramework Core é a biblioteca. O repositório `NeoFramework` é o skeleton de uma aplicação, e o `NeoORM` é o pacote de persistência. Esta documentação explica como as três peças se encaixam sem confundi-las.
+> O monorepo `DiogoGraciano/NeoFramework` publica o pacote `neoframework/neoframework` com o Core, a NeoORM e os adapters oficiais, além do diretório `skeleton/` de referência. Esta documentação explica como todas as peças se encaixam.

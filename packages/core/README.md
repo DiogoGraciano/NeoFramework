@@ -27,8 +27,8 @@ final class UserController extends Controller
 `route('users.show', ['id' => 42])` returns `/api/users/42`. Optional parameters use `{slug?}`. A path that exists for another method returns `405 Method Not Allowed` with an `Allow` header; unknown paths return 404.
 
 Compile for production with `php neof config:cache`, `route:cache`, `event:cache` and
-`dto:cache`; each has a matching `:clear`. Sem eles a aplicação relê e revalida
-configuração, rotas, listeners e metadata de DTO **a cada requisição**.
+`dto:cache`; each has a matching `:clear`. Without them, the application re-reads and
+re-validates configuration, routes, listeners and DTO metadata **on every request**.
 
 ## HTTP and middleware
 
@@ -81,7 +81,17 @@ file unless given `--force` and expose `--json` for automation. Run
 `stubs:publish` to copy editable defaults into `resources/stubs`.
 
 `about --json` exposes version, environment, cache status and selected adapters
-without outputting configuration values or secrets.
+without outputting configuration values or secrets. `php neof openapi:export`
+exports an OpenAPI 3.1.0 specification generated from routes and DTO metadata
+(see [`docs/OPENAPI.md`](docs/OPENAPI.md)).
+
+## Authentication and templates
+
+`SessionGuard`, `BearerTokenGuard` (with `PdoTokenRepository` for PostgreSQL,
+MySQL and SQLite), and the optional `JwtGuard` (`HS256`/`HS384`/`HS512`) are
+documented in [`docs/AUTH.md`](docs/AUTH.md). HTML auto-escaping for `Template`
+(`template.auto_escape` with `{!VAR}`, `|raw`, and `RawHtml`) is documented in
+[`docs/guide/views-assets.md`](docs/guide/views-assets.md).
 
 ## Support utilities
 
