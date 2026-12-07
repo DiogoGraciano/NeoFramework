@@ -11,7 +11,7 @@ const guide = [
   { text: 'Filas e agendamentos', link: '/guide/queues-scheduling' },
 ]
 
-const repoName = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'NeoFramework-Core'
+const repoName = process.env.GITHUB_REPOSITORY?.split('/')[1] ?? 'NeoFramework'
 const base = process.env.GITHUB_ACTIONS ? `/${repoName}/` : '/'
 
 export default defineConfig({
@@ -36,7 +36,7 @@ export default defineConfig({
     nav: [
       { text: 'Guia', link: '/guide/getting-started', activeMatch: '^/guide/' },
       { text: 'Referência', link: '/ROUTING', activeMatch: '^/(ROUTING|VALIDATION|RESPONSES|AUTH|RATE_LIMITING|UPLOADS|EVENTS|OBSERVABILITY|RUNTIMES|TESTING|COMPATIBILITY)' },
-      { text: 'GitHub ↗', link: 'https://github.com/DiogoGraciano/NeoFramework-Core' },
+      { text: 'GitHub ↗', link: 'https://github.com/DiogoGraciano/NeoFramework' },
     ],
     sidebar: [
       {
@@ -69,12 +69,12 @@ export default defineConfig({
       },
     ],
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/DiogoGraciano/NeoFramework-Core' },
+      { icon: 'github', link: 'https://github.com/DiogoGraciano/NeoFramework' },
     ],
     search: { provider: 'local' },
     outline: { label: 'Nesta página', level: [2, 3] },
     editLink: {
-      pattern: 'https://github.com/DiogoGraciano/NeoFramework-Core/edit/main/docs/:path',
+      pattern: 'https://github.com/DiogoGraciano/NeoFramework/edit/main/packages/core/docs/:path',
       text: 'Editar esta página no GitHub',
     },
     footer: {

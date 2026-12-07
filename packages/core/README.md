@@ -5,7 +5,7 @@ HTTP framework for PHP 8.4 with PSR-7 messages, PSR-11 dependency injection, PSR
 ## Documentation
 
 The complete guide and API reference are published at
-[diogograciano.github.io/NeoFramework-Core](https://diogograciano.github.io/NeoFramework-Core/).
+[diogograciano.github.io/NeoFramework](https://diogograciano.github.io/NeoFramework/).
 
 ## Routing
 

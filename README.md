@@ -1,20 +1,25 @@
-# NeoFramework Monorepo
+# NeoFramework
 
 Monorepo oficial do ecossistema **NeoFramework** para PHP 8.4+, unificando o
-Core, a NeoORM, os adapters opcionais e o skeleton de aplicação sob uma única
-árvore Git, um `composer.json` raiz e um pipeline de CI compartilhado.
+Core, a NeoORM, os adapters opcionais e o skeleton de aplicação sob um único
+repositório (`DiogoGraciano/NeoFramework`), um `composer.json` raiz e um
+pipeline de CI compartilhado.
+
+> Os antigos repositórios individuais `DiogoGraciano/NeoFramework-Core` e
+> `DiogoGraciano/NeoORM` foram mantidos como arquivos públicos somente leitura;
+> todo o histórico de commits deles foi preservado aqui.
 
 ## Estrutura do repositório
 
-| Diretório | Pacote Composer | Repositório de split (Packagist) |
+| Diretório | Pacote Composer | Responsabilidade |
 |---|---|---|
-| [`packages/core`](packages/core) | `diogodg/neoframework` | `DiogoGraciano/NeoFramework-Core` |
-| [`packages/orm`](packages/orm) | `diogodg/neoorm` | `DiogoGraciano/NeoORM` |
-| [`packages/roadrunner`](packages/roadrunner) | `diogodg/neoframework-roadrunner` | `DiogoGraciano/neoframework-roadrunner` |
-| [`packages/opentelemetry`](packages/opentelemetry) | `diogodg/neoframework-opentelemetry` | `DiogoGraciano/neoframework-opentelemetry` |
-| [`packages/image`](packages/image) | `diogodg/neoframework-image-gd` | `DiogoGraciano/neoframework-image-gd` |
-| [`packages/br-support`](packages/br-support) | `diogodg/neoframework-br-support` | `DiogoGraciano/neoframework-br-support` |
-| [`skeleton`](skeleton) | `neoframework/neoframework` | `DiogoGraciano/NeoFramework` |
+| [`packages/core`](packages/core) | `diogodg/neoframework` | Kernel HTTP, roteamento, validação, filas e CLI `neof` |
+| [`packages/orm`](packages/orm) | `diogodg/neoorm` | ORM relacional, query builder tipado, schema e migrações (`neoorm`) |
+| [`packages/roadrunner`](packages/roadrunner) | `diogodg/neoframework-roadrunner` | Worker HTTP do RoadRunner e bridge de sessão |
+| [`packages/opentelemetry`](packages/opentelemetry) | `diogodg/neoframework-opentelemetry` | Métricas e traces OpenTelemetry |
+| [`packages/image`](packages/image) | `diogodg/neoframework-image-gd` | Resize, EXIF e reencode WebP via GD |
+| [`packages/br-support`](packages/br-support) | `diogodg/neoframework-br-support` | Utilitários de CPF, CNPJ, CEP e DRE |
+| [`skeleton`](skeleton) | `neoframework/neoframework` | Esqueleto inicial de aplicação NeoFramework |
 
 ## Desenvolvimento local
 
@@ -67,27 +72,8 @@ composer install
 php neof about --json
 ```
 
-> Antes de publicar uma tag estável `2.0.0` do skeleton no Packagist, remova o
-> bloco `repositories` local de `skeleton/composer.json` assim que
-> `diogodg/neoframework` e `diogodg/neoorm` estiverem publicados no Packagist.
-
 ## Documentação
 
 - Guia e referência do Core (VitePress): [`packages/core/docs`](packages/core/docs)
   (`npm --prefix packages/core run docs:dev` / `docs:build`)
 - Documentação estática da NeoORM: [`packages/orm/docs`](packages/orm/docs)
-
-## Publicação e Subtree Split
-
-O workflow [`.github/workflows/split.yml`](.github/workflows/split.yml) divide
-cada pacote e o `skeleton/` para seus repositórios read-only individuais no
-GitHub (consumidos pelo Packagist) a cada push em `main` ou criação de tag `v*`.
-
-Para ativar o split automático no GitHub:
-
-1. Crie um Personal Access Token (fine-grained ou classic) com permissão
-   `contents: write` nos repositórios de destino.
-2. Cadastre esse token no secret `MONOREPO_SPLIT_TOKEN` deste repositório.
-3. Garanta que os repositórios de destino dos adapters opcionais
-   (`neoframework-roadrunner`, `neoframework-opentelemetry`,
-   `neoframework-image-gd`, `neoframework-br-support`) existam no GitHub.
