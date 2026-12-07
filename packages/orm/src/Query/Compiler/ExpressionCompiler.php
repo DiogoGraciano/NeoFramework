@@ -92,14 +92,17 @@ final class ExpressionCompiler
             return $sql->fragment;
         }
 
-        $pieces = explode('?', $sql->fragment);
-        $result = $pieces[0];
+        $offsets = Sql::placeholderOffsets($sql->fragment);
+        $result = '';
+        $cursor = 0;
 
-        foreach ($sql->binds as $index => $bind) {
-            $result .= $this->compile($bind, $dialect, $binds) . $pieces[$index + 1];
+        foreach ($offsets as $index => $offset) {
+            $result .= substr($sql->fragment, $cursor, $offset - $cursor)
+                . $this->compile($sql->binds[$index], $dialect, $binds);
+            $cursor = $offset + 1;
         }
 
-        return $result;
+        return $result . substr($sql->fragment, $cursor);
     }
 
     private function comparison(Comparison $comparison, Dialect $dialect, BindCollector $binds): string

@@ -120,9 +120,13 @@ final class RowEmitter
 
         // O enum converte depois do caster: `from()` exige string, e é o caster que
         // garante que veio string — inclusive quando o driver devolveu int.
-        return $column->column->notNull
-            ? "{$short}::from({$cast})"
-            : "\$row['{$column->name()}'] === null ? null : {$short}::from({$cast})";
+        if ($column->column->notNull) {
+            return "{$short}::from({$cast})";
+        }
+
+        $nonNullCast = "Cast::string(\$row['{$column->name()}'], '{$context}')";
+
+        return "(\$row['{$column->name()}'] ?? null) === null ? null : {$short}::from({$nonNullCast})";
     }
 
     private function toArray(TablePlan $plan): string

@@ -31,18 +31,24 @@ final readonly class Arguments
     ) {
     }
 
+    /** Opções conhecidas que aceitam argumento separado por espaço (`--opt valor`). */
+    private const VALUE_OPTIONS = ['name', 'to', 'step', 'rename', 'write-to', 'out', 'tables', 'confirm'];
+
     /**
      * @param list<string> $argv o `$argv` completo, com o nome do script na posição 0
      */
     public static function parse(array $argv): self
     {
-        $rest = array_slice($argv, 1);
+        $rest = array_values(array_slice($argv, 1));
         $command = null;
         $positionals = [];
         $options = [];
         $repeated = [];
+        $count = count($rest);
 
-        foreach ($rest as $argument) {
+        for ($i = 0; $i < $count; $i++) {
+            $argument = $rest[$i];
+
             if (!str_starts_with($argument, '--')) {
                 if ($command === null) {
                     $command = $argument;
@@ -57,12 +63,21 @@ final readonly class Arguments
 
             $body = substr($argument, 2);
 
-            // `--opt=valor` e `--flag`. Não há forma curta: uma letra é ambígua entre
-            // comandos que não compartilham opções, e o ganho de digitação não paga o
-            // `-f` que significa `--force` num comando e `--file` noutro.
-            [$name, $value] = str_contains($body, '=')
-                ? [substr($body, 0, (int) strpos($body, '=')), substr($body, (int) strpos($body, '=') + 1)]
-                : [$body, true];
+            if (str_contains($body, '=')) {
+                $eq = (int) strpos($body, '=');
+                $name = substr($body, 0, $eq);
+                $value = substr($body, $eq + 1);
+            } elseif (
+                in_array($body, self::VALUE_OPTIONS, true)
+                && $i + 1 < $count
+                && !str_starts_with($rest[$i + 1], '-')
+            ) {
+                $name = $body;
+                $value = $rest[++$i];
+            } else {
+                $name = $body;
+                $value = true;
+            }
 
             $options[$name] = $value;
             $repeated[$name][] = $value === true ? '' : $value;

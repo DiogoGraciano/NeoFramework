@@ -45,9 +45,10 @@ final readonly class UpdateBuilder
         $expressions = [];
 
         foreach ($assignments as $column => $value) {
+            $columnRef = $this->table->columnRef($column);
             $expressions[$column] = $value instanceof Expression
                 ? $value
-                : new Value($value, columnType: $this->table->columnRef($column)->type);
+                : new Value($value, columnType: $columnRef->type);
         }
 
         return $this->with($this->state()->withAssignments($expressions));

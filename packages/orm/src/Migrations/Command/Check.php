@@ -36,7 +36,11 @@ final class Check
         $modelsVsSnapshot = $differ->diff($snapshot, $snapshot->withSchema($declared));
 
         $introspector = $this->context->introspector();
-        $live = $introspector->introspect($declared->tableNames());
+        $tablesToInspect = array_values(array_unique([
+            ...$declared->tableNames(),
+            ...$snapshot->schema->tableNames(),
+        ]));
+        $live = $introspector->introspect($tablesToInspect);
 
         // Eixo 2: o snapshot contra o banco. `live` é o lado ESQUERDO porque a pergunta é
         // "o que falta fazer no banco para ele virar o snapshot?".

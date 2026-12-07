@@ -119,7 +119,7 @@ final class FileSystemWriter
                 continue;
             }
 
-            $relative = substr($path, strlen($this->baseDirectory) + 1);
+            $relative = substr($path, strlen(rtrim($this->baseDirectory, '/\\')) + 1);
 
             if (!str_contains((string) file_get_contents($path), GeneratedFile::MARKER)) {
                 $foreign[] = $relative;

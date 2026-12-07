@@ -38,6 +38,7 @@ final class Seed
             $schema,
             $this->context->seeders,
             $this->context->output,
+            fn (): \Diogodg\Neoorm\Query\Database => new \Diogodg\Neoorm\Query\Database($this->context->pdo(), $this->context->dialect),
         ))->run($onlyTables);
 
         if ($seeded === []) {

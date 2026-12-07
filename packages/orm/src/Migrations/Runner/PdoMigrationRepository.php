@@ -58,6 +58,15 @@ final class PdoMigrationRepository implements MigrationRepository
             return $statement->fetchColumn() !== null;
         }
 
+        if ($this->dialect->name() === 'sqlite') {
+            $statement = $this->pdo->prepare(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = :table_name LIMIT 1",
+            );
+            $statement->execute(['table_name' => $this->table]);
+
+            return $statement->fetchColumn() !== false;
+        }
+
         $statement = $this->pdo->prepare(
             'SELECT 1 FROM information_schema.tables '
             . 'WHERE table_schema = DATABASE() AND table_name = :table_name LIMIT 1',
@@ -191,6 +200,12 @@ final class PdoMigrationRepository implements MigrationRepository
             'error' => mb_substr($error, 0, 4000),
             'tag' => $tag,
         ]);
+    }
+
+    public function remove(string $tag): void
+    {
+        $statement = $this->pdo->prepare("DELETE FROM {$this->quoted} WHERE tag = :tag");
+        $statement->execute(['tag' => $tag]);
     }
 
     /**

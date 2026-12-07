@@ -27,21 +27,26 @@ final class InsertCompiler
 
         $binds ??= new BindCollector();
 
-        $columns = implode(', ', array_map(
-            static fn (string $column): string => $dialect->quoteIdentifier($column),
-            $state->columns,
-        ));
+        if ($state->columns === []) {
+            $sql = 'INSERT INTO ' . $dialect->quoteIdentifier($state->into->name)
+                . (in_array($dialect->name(), ['pgsql', 'sqlite'], true) ? ' DEFAULT VALUES' : ' () VALUES ()');
+        } else {
+            $columns = implode(', ', array_map(
+                static fn (string $column): string => $dialect->quoteIdentifier($column),
+                $state->columns,
+            ));
 
-        $rows = array_map(
-            fn (array $row): string => '(' . implode(', ', array_map(
-                fn (Expression $value): string => $this->expressions->compile($value, $dialect, $binds),
-                $row,
-            )) . ')',
-            $state->rows,
-        );
+            $rows = array_map(
+                fn (array $row): string => '(' . implode(', ', array_map(
+                    fn (Expression $value): string => $this->expressions->compile($value, $dialect, $binds),
+                    $row,
+                )) . ')',
+                $state->rows,
+            );
 
-        $sql = 'INSERT INTO ' . $dialect->quoteIdentifier($state->into->name)
-            . ' (' . $columns . ') VALUES ' . implode(', ', $rows);
+            $sql = 'INSERT INTO ' . $dialect->quoteIdentifier($state->into->name)
+                . ' (' . $columns . ') VALUES ' . implode(', ', $rows);
+        }
 
         if ($state->returning !== null) {
             $sql .= ' ' . $this->returning($state, $dialect);

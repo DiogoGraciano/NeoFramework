@@ -94,7 +94,7 @@ final class MigrationContext
      */
     public function pdo(): PDO
     {
-        return $this->pdo ??= Connection::getConnection();
+        return $this->pdo ??= $this->database->connect();
     }
 
     /**

@@ -6,6 +6,7 @@ namespace Tests\Unit\Sql;
 
 use Diogodg\Neoorm\Dialect\DialectFactory;
 use Diogodg\Neoorm\Dialect\SqlWriter;
+use Diogodg\Neoorm\Migrations\Exception\UnsupportedOperationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Concerns\DialectProviders;
 use Tests\Support\Concerns\SnapshotAssertions;
@@ -40,12 +41,16 @@ final class DialectGoldenTest extends UnitTestCase
         ];
 
         foreach ([...Ops::catalog(), ...Ops::variants()] as $label => $operation) {
-            $statements = $compiler->compile($operation);
-
             $sections[] = "\n-- [{$label}] {$operation->describe()}";
-            $sections[] = $statements === []
-                ? '-- (nenhum statement neste dialeto)'
-                : rtrim($writer->write($statements), "\n");
+
+            try {
+                $statements = $compiler->compile($operation);
+                $sections[] = $statements === []
+                    ? '-- (nenhum statement neste dialeto)'
+                    : rtrim($writer->write($statements), "\n");
+            } catch (UnsupportedOperationException $e) {
+                $sections[] = '-- recusado: ' . $e->getMessage();
+            }
         }
 
         $sections[] = "\n-- [migrations_table] tabela de controle do runner";

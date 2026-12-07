@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Diogodg\Neoorm\Migrations\Seed;
 
+use Closure;
 use Diogodg\Neoorm\Migrations\Diff\DependencyGraph;
 use Diogodg\Neoorm\Migrations\Exception\MigrationException;
 use Diogodg\Neoorm\Query\Database;
@@ -36,11 +37,14 @@ use Throwable;
  */
 final class SeedRunner
 {
+    /**
+     * @param Executor|(Closure(): Executor)|null $executor
+     */
     public function __construct(
         private readonly SchemaDefinition $schema,
         private readonly SeederLoader $loader,
         private readonly Output $output = new NullOutput(),
-        private readonly ?Executor $executor = null,
+        private readonly Executor|Closure|null $executor = null,
     ) {
     }
 
@@ -75,7 +79,9 @@ final class SeedRunner
             return [];
         }
 
-        $db = $this->executor ?? Database::fromConfig();
+        $db = $this->executor instanceof Closure
+            ? ($this->executor)()
+            : ($this->executor ?? Database::fromConfig());
 
         // Uma transação para todos os seeders: se um falhar no meio, nenhum dado parcial
         // fica. Sem DDL aqui dentro, o commit implícito do MySQL não tem como interferir.

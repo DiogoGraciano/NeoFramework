@@ -43,6 +43,7 @@ final class Generate
      * @param string|null $name nome livre da migração; sem ele, um nome derivado das operações
      * @param bool $empty escreve uma migração vazia, para SQL escrito à mão
      * @param bool $allowDestructive libera DROP de tabela e de coluna, e a forma ambígua
+     * @param bool $withDown gera também o arquivo `.down.sql` reverso a partir dos snapshots
      */
     public function execute(
         ?string $name = null,
@@ -50,6 +51,7 @@ final class Generate
         bool $dryRun = false,
         ?RenameResolver $renames = null,
         bool $allowDestructive = false,
+        bool $withDown = false,
     ): GenerateResult {
         $previous = $this->context->directory->latestSnapshot();
         $index = $this->context->directory->journal()->nextIndex();
@@ -130,7 +132,22 @@ final class Generate
 
         // A decisão de rename fica GRAVADA no snapshot, para o próximo diff não perguntar de
         // novo — e para quem revisa o pull request ver que houve uma decisão.
-        $this->context->directory->write($index, $tag, $sql, $target->withMeta($this->metaFor($operations)));
+        $finalSnapshot = $target->withMeta($this->metaFor($operations));
+        $this->context->directory->write($index, $tag, $sql, $finalSnapshot);
+
+        $writtenFiles = [
+            $this->context->directory->sqlPath($index, $tag),
+            $this->context->directory->snapshotPath($index),
+            $this->context->directory->journalPath(),
+        ];
+
+        if ($withDown) {
+            $downRenames = self::reverseRenames($finalSnapshot->meta);
+            $downOps = (new SchemaDiffer($downRenames))->diff($finalSnapshot, $previous);
+            $downSql = (new SqlWriter())->write($this->context->dialect->compileAll($downOps));
+            $this->context->directory->writeDownSql($index, $tag, $downSql);
+            $writtenFiles[] = $this->context->directory->downSqlPath($index, $tag);
+        }
 
         $this->context->output->success(
             sprintf('Migração %04d_%s escrita com %d statement(s).', $index, $tag, count($statements)),
@@ -140,11 +157,7 @@ final class Generate
             $operations,
             $statements,
             $sql,
-            [
-                $this->context->directory->sqlPath($index, $tag),
-                $this->context->directory->snapshotPath($index),
-                $this->context->directory->journalPath(),
-            ],
+            $writtenFiles,
             $warnings,
             $candidates,
             $tag,
@@ -287,5 +300,30 @@ final class Generate
         }
 
         return new SnapshotMeta($tables, $columns);
+    }
+
+    /**
+     * Inverte os renames registrados no snapshot para compor o diff de rollback.
+     */
+    public static function reverseRenames(SnapshotMeta $meta): RenameResolver
+    {
+        if ($meta->isEmpty()) {
+            return new NoRenameResolver();
+        }
+
+        $pairs = [];
+        $inverseTables = [];
+        foreach ($meta->renamedTables as $old => $new) {
+            $pairs[] = "{$new}:{$old}";
+            $inverseTables[$new] = $old;
+        }
+
+        foreach ($meta->renamedColumns as $tableDotOld => $newCol) {
+            [$table, $oldCol] = explode('.', $tableDotOld, 2);
+            $targetTable = $inverseTables[$table] ?? $table;
+            $pairs[] = "{$targetTable}.{$newCol}:{$oldCol}";
+        }
+
+        return new \Diogodg\Neoorm\Migrations\Diff\MapRenameResolver($pairs, strict: false);
     }
 }

@@ -36,7 +36,12 @@ final class UpdateCompiler
                 . ' = ' . $this->expressions->compile($value, $dialect, $binds);
         }
 
-        $sql = 'UPDATE ' . $dialect->quoteIdentifier($state->table->name)
+        $target = $dialect->quoteIdentifier($state->table->name);
+        if ($state->table->alias !== null) {
+            $target .= ' AS ' . $dialect->quoteIdentifier($state->table->alias);
+        }
+
+        $sql = 'UPDATE ' . $target
             . ' SET ' . implode(', ', $assignments);
 
         if ($state->where !== null) {

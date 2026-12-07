@@ -70,11 +70,57 @@ final class Config
             return;
         }
 
-        // INI_SCANNER_RAW preserva senhas com #, $, aspas e outros caracteres
-        // que o parser padrão do parse_ini_file interpretaria.
-        $parsed = parse_ini_file($path, false, INI_SCANNER_RAW);
+        self::$fileEnv = self::parseEnvFile($path);
+    }
 
-        self::$fileEnv = $parsed === false ? [] : $parsed;
+    /**
+     * Parser próprio de `.env`: suporta comentários com `#` e `;`, prefixo `export`,
+     * aspas simples/duplas e valores com caracteres especiais sem depender de `parse_ini_file()`.
+     *
+     * @return array<string,string>
+     */
+    private static function parseEnvFile(string $path): array
+    {
+        $lines = @file($path, FILE_IGNORE_NEW_LINES);
+        if ($lines === false) {
+            return [];
+        }
+
+        $env = [];
+
+        foreach ($lines as $line) {
+            $trimmed = trim($line);
+            if ($trimmed === '' || $trimmed[0] === '#' || $trimmed[0] === ';') {
+                continue;
+            }
+
+            if (str_starts_with($trimmed, 'export ')) {
+                $trimmed = ltrim(substr($trimmed, 7));
+            }
+
+            $pos = strpos($trimmed, '=');
+            if ($pos === false) {
+                continue;
+            }
+
+            $key = trim(substr($trimmed, 0, $pos));
+            if ($key === '') {
+                continue;
+            }
+
+            $rawValue = trim(substr($trimmed, $pos + 1));
+            $len = strlen($rawValue);
+
+            if ($len >= 2 && (($rawValue[0] === '"' && $rawValue[$len - 1] === '"') || ($rawValue[0] === "'" && $rawValue[$len - 1] === "'"))) {
+                $value = substr($rawValue, 1, -1);
+            } else {
+                $value = $rawValue;
+            }
+
+            $env[$key] = $value;
+        }
+
+        return $env;
     }
 
     /**
@@ -417,7 +463,7 @@ final class Config
     {
         $table = self::get("MIGRATIONS_TABLE", "_neoorm_migrations");
 
-        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/', $table)) {
+        if (!preg_match('/^[a-zA-Z_][a-zA-Z0-9_]*$/D', $table)) {
             throw new \InvalidArgumentException("MIGRATIONS_TABLE inválido: {$table}");
         }
 

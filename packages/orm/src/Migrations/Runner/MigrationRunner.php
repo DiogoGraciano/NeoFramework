@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Diogodg\Neoorm\Migrations\Runner;
 
 use Diogodg\Neoorm\Dialect\Dialect;
+use Diogodg\Neoorm\Migrations\Command\Generate;
+use Diogodg\Neoorm\Migrations\Diff\SchemaDiffer;
 use Diogodg\Neoorm\Migrations\Exception\DriftDetectedException;
 use Diogodg\Neoorm\Migrations\Exception\MigrationException;
 use Diogodg\Neoorm\Migrations\Exception\MigrationFailedException;
@@ -14,6 +16,7 @@ use Diogodg\Neoorm\Migrations\Exception\StatementFailedException;
 use Diogodg\Neoorm\Migrations\Snapshot\Journal;
 use Diogodg\Neoorm\Migrations\Snapshot\JournalEntry;
 use Diogodg\Neoorm\Migrations\Snapshot\MigrationDirectory;
+use Diogodg\Neoorm\Migrations\Snapshot\Snapshot;
 use Diogodg\Neoorm\Support\Output\NullOutput;
 use Diogodg\Neoorm\Support\Output\Output;
 use Throwable;
@@ -64,6 +67,8 @@ final class MigrationRunner
      */
     public function status(): RunnerStatus
     {
+        $this->prepareSession();
+
         $journal = $this->directory->journal();
         $records = $this->repository->all();
         $lines = [];
@@ -112,7 +117,7 @@ final class MigrationRunner
         }
 
         if (!$record->isApplied()) {
-            return $record->appliedIndex > 0 ? MigrationState::Interrupted : MigrationState::Pending;
+            return MigrationState::Interrupted;
         }
 
         return $this->directory->hashOf($entry->idx, $entry->tag) === $record->hash
@@ -145,12 +150,13 @@ final class MigrationRunner
         try {
             $this->prepareSession();
 
-            // Antes de qualquer transação, sempre. É o bug do rastreador antigo virado do
-            // avesso: ele rodava esse DDL DENTRO da transação, uma vez por model.
-            $this->repository->ensureTable();
+            // Em dry-run não mutamos o banco: ensureTable() só roda quando vamos aplicar.
+            if (!$dryRun) {
+                $this->repository->ensureTable();
+            }
 
             $journal = $this->directory->journal();
-            $records = $this->repository->all();
+            $records = $this->repository->tableExists() ? $this->repository->all() : [];
 
             $this->assertConsistent($journal, $records);
 
@@ -171,6 +177,249 @@ final class MigrationRunner
         } finally {
             $this->lock->release();
         }
+    }
+
+    /**
+     * Reverte migrações aplicadas, da mais recente para a mais antiga.
+     *
+     * Usa `{NNNN}_{tag}.down.sql` quando existe; caso contrário, calcula o diff reverso
+     * automaticamente a partir dos snapshots `meta/{NNNN}_snapshot.json` (invertendo
+     * renames registrados em `SnapshotMeta`).
+     *
+     * @param string|null $to   tag alvo que permanecerá aplicada; `'base'` (ou `''`) reverte todas
+     * @param int|null    $step quantas migrações reverter (padrão 1 quando `$to` é null)
+     */
+    public function down(?string $to = null, ?int $step = null, bool $dryRun = false): DownResult
+    {
+        if ($this->transactions->inTransaction()) {
+            throw new MigrationException(
+                'down() foi chamado com uma transação aberta. As migrações controlam a própria transação.',
+            );
+        }
+
+        if ($step !== null && $step < 1) {
+            throw new MigrationException("--step precisa ser ao menos 1, e veio {$step}.");
+        }
+
+        $this->lock->acquire();
+
+        try {
+            $this->prepareSession();
+
+            $journal = $this->directory->journal();
+            $records = $this->repository->tableExists() ? $this->repository->all() : [];
+
+            $this->assertConsistent($journal, $records);
+
+            $appliedEntries = [];
+            foreach ($journal->entries as $entry) {
+                if (($records[$entry->tag] ?? null)?->isApplied() === true) {
+                    $appliedEntries[] = $entry;
+                }
+            }
+
+            if ($appliedEntries === []) {
+                return new DownResult([], [], $dryRun);
+            }
+
+            [$toRevert, $remaining] = $this->selectForRollback($appliedEntries, $to, $step);
+
+            if ($toRevert === []) {
+                return new DownResult([], $remaining, $dryRun);
+            }
+
+            // Compila e valida TODO o plano de rollback antes de executar o primeiro statement.
+            $plan = [];
+            foreach ($toRevert as $entry) {
+                [$statements, $source] = $this->resolveDownStatements($entry);
+                $plan[] = ['entry' => $entry, 'statements' => $statements, 'source' => $source];
+            }
+
+            if ($dryRun) {
+                $planned = array_map(
+                    static fn (array $item): RevertedMigration => new RevertedMigration(
+                        $item['entry']->idx,
+                        $item['entry']->tag,
+                        $item['statements'],
+                        $item['source'],
+                    ),
+                    $plan,
+                );
+
+                return new DownResult($planned, $remaining, dryRun: true);
+            }
+
+            $reverted = [];
+            foreach ($plan as $item) {
+                $entry = $item['entry'];
+                $statements = $item['statements'];
+                $source = $item['source'];
+
+                $this->output->write(
+                    sprintf('revertendo %04d_%s (%d statements, %s)', $entry->idx, $entry->tag, count($statements), $source),
+                );
+
+                $executed = $this->dialect->supportsTransactionalDdl()
+                    ? $this->revertAtomically($entry, $statements)
+                    : $this->revertSequentially($entry, $statements);
+
+                $reverted[] = new RevertedMigration($entry->idx, $entry->tag, $executed, $source);
+            }
+
+            return new DownResult($reverted, $remaining);
+        } finally {
+            $this->lock->release();
+        }
+    }
+
+    /**
+     * @param list<JournalEntry> $appliedEntries ordenadas da mais antiga para a mais recente
+     *
+     * @return array{0:list<JournalEntry>, 1:list<string>}
+     */
+    private function selectForRollback(array $appliedEntries, ?string $to, ?int $step): array
+    {
+        $reversed = array_reverse($appliedEntries);
+
+        if ($to !== null) {
+            if ($to === '' || $to === 'base') {
+                $selected = $reversed;
+            } else {
+                $targetPos = null;
+                foreach ($appliedEntries as $idx => $entry) {
+                    if ($entry->tag === $to) {
+                        $targetPos = $idx;
+                        break;
+                    }
+                }
+
+                if ($targetPos === null) {
+                    throw new MigrationException(
+                        "--to '{$to}' não está aplicada no banco. Aplicadas: '"
+                        . implode("', '", array_map(static fn (JournalEntry $e): string => $e->tag, $appliedEntries))
+                        . "' (ou use --to=base para reverter todas).",
+                    );
+                }
+
+                $selected = array_reverse(array_slice($appliedEntries, $targetPos + 1));
+            }
+
+            if ($step !== null) {
+                $selected = array_slice($selected, 0, $step);
+            }
+        } else {
+            $count = $step ?? 1;
+            $selected = array_slice($reversed, 0, $count);
+        }
+
+        $revertedTags = array_fill_keys(
+            array_map(static fn (JournalEntry $e): string => $e->tag, $selected),
+            true,
+        );
+        $remaining = [];
+        foreach ($appliedEntries as $entry) {
+            if (!isset($revertedTags[$entry->tag])) {
+                $remaining[] = $entry->tag;
+            }
+        }
+
+        return [array_values($selected), $remaining];
+    }
+
+    /**
+     * @return array{0:list<string>, 1:string}
+     */
+    private function resolveDownStatements(JournalEntry $entry): array
+    {
+        if ($this->directory->hasDownSql($entry->idx, $entry->tag)) {
+            $sql = $this->directory->readDownSql($entry->idx, $entry->tag);
+
+            return [$this->parser->parse($sql), 'down.sql'];
+        }
+
+        if (!$this->directory->hasSnapshot($entry->idx)) {
+            throw new MigrationException(
+                "Não há arquivo '{$this->directory->downSqlFileName($entry->idx, $entry->tag)}' nem snapshot "
+                . "para reverter a migração '{$entry->tag}'.",
+            );
+        }
+
+        $current = $this->directory->readSnapshot($entry->idx);
+        $previous = $entry->idx === 0
+            ? Snapshot::baseline($this->dialect->name())
+            : $this->directory->readSnapshot($entry->idx - 1);
+
+        $reverseRenames = Generate::reverseRenames($current->meta);
+        $operations = (new SchemaDiffer($reverseRenames))->diff($current, $previous);
+        $statements = $this->dialect->compileAll($operations);
+
+        return [$statements, 'snapshot'];
+    }
+
+    /**
+     * @param list<string> $statements
+     * @return list<string>
+     */
+    private function revertAtomically(JournalEntry $entry, array $statements): array
+    {
+        $this->transactions->begin();
+        $index = -1;
+
+        try {
+            foreach ($statements as $index => $sql) {
+                $this->executor->execute($sql);
+            }
+
+            $this->repository->remove($entry->tag);
+            $this->transactions->commit();
+
+            return $statements;
+        } catch (Throwable $e) {
+            $this->transactions->rollBack();
+
+            throw new MigrationFailedException(
+                $entry->tag,
+                max($index, 0),
+                count($statements),
+                $index < 0 ? '(remoção na tabela de controle)' : $statements[$index],
+                $e instanceof StatementFailedException ? $e->reason : $e->getMessage(),
+                atomic: true,
+                previous: $e,
+            );
+        }
+    }
+
+    /**
+     * @param list<string> $statements
+     * @return list<string>
+     */
+    private function revertSequentially(JournalEntry $entry, array $statements): array
+    {
+        $executed = [];
+
+        foreach ($statements as $index => $sql) {
+            try {
+                $this->executor->execute($sql);
+            } catch (Throwable $e) {
+                $reason = $e instanceof StatementFailedException ? $e->reason : $e->getMessage();
+
+                throw new MigrationFailedException(
+                    $entry->tag,
+                    $index,
+                    count($statements),
+                    $sql,
+                    $reason,
+                    atomic: false,
+                    previous: $e,
+                );
+            }
+
+            $executed[] = $sql;
+        }
+
+        $this->repository->remove($entry->tag);
+
+        return $executed;
     }
 
     /**

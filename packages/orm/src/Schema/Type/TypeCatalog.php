@@ -61,6 +61,18 @@ final class TypeCatalog
                     'DATETIME e TIMESTAMP são o mesmo tipo no PostgreSQL; declare TIMESTAMP.',
                 default => null,
             },
+            'sqlite' => match ($name) {
+                TypeName::Jsonb => 'JSONB é do PostgreSQL; no SQLite use JSON.',
+                TypeName::Enum => 'ENUM nativo não existe no SQLite; use VARCHAR com uma restrição CHECK.',
+                TypeName::TinyText, TypeName::MediumText, TypeName::LongText =>
+                    "{$name->value} não existe no SQLite; use TEXT.",
+                TypeName::TinyBlob, TypeName::MediumBlob, TypeName::LongBlob, TypeName::Bytea =>
+                    "{$name->value} não existe no SQLite; use BLOB.",
+                TypeName::Year => 'YEAR não existe no SQLite; use SMALLINT.',
+                TypeName::TimestampTz => 'TIMESTAMPTZ não existe no SQLite; use TIMESTAMP.',
+                TypeName::DateTime => 'DATETIME e TIMESTAMP são o mesmo tipo no SQLite; declare TIMESTAMP.',
+                default => null,
+            },
             default => "Dialeto desconhecido: '{$dialect}'.",
         };
 
@@ -68,11 +80,11 @@ final class TypeCatalog
             return $unsupported;
         }
 
-        // Mesma razão: o PostgreSQL não tem tipos sem sinal, então o UNSIGNED
+        // Mesma razão: PostgreSQL e SQLite não têm tipos sem sinal, então o UNSIGNED
         // seria descartado na renderização e reapareceria como diferença a cada
         // introspecção.
-        if ($dialect === 'pgsql' && $type->unsigned) {
-            return 'O PostgreSQL não tem tipos UNSIGNED; use um tipo maior (BIGINT) ou uma restrição CHECK (coluna >= 0).';
+        if (($dialect === 'pgsql' || $dialect === 'sqlite') && $type->unsigned) {
+            return "O dialeto {$dialect} não tem tipos UNSIGNED; use um tipo maior (BIGINT) ou uma restrição CHECK (coluna >= 0).";
         }
 
         return self::checkLimits($type, $dialect);

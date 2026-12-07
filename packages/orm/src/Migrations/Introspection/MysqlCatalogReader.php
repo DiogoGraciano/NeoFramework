@@ -282,7 +282,7 @@ final class MysqlCatalogReader implements CatalogReader
                 continue;
             }
 
-            if (self::isImplicitForeignKeyIndex($index['columns'], $constraints['foreignKeys'])) {
+            if (!$index['unique'] && self::isImplicitForeignKeyIndex($index['columns'], $constraints['foreignKeys'])) {
                 continue;
             }
 

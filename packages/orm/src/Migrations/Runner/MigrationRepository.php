@@ -48,4 +48,9 @@ interface MigrationRepository
     public function finish(string $tag, int $statements): void;
 
     public function fail(string $tag, int $appliedIndex, string $error): void;
+
+    /**
+     * Remove o registro da migração após um `migration:down` bem-sucedido.
+     */
+    public function remove(string $tag): void;
 }

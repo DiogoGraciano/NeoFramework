@@ -27,6 +27,23 @@ final class DatabaseAdmin
 
     public function recreate(): void
     {
+        if ($this->config->isSqlite()) {
+            if ($this->config->database === ':memory:') {
+                return;
+            }
+
+            foreach (['', '-wal', '-shm'] as $suffix) {
+                $path = $this->config->database . $suffix;
+                if (is_file($path) && !@unlink($path)) {
+                    throw new MigrationException("Falha ao remover o arquivo SQLite '{$path}'.");
+                }
+            }
+
+            $this->createIfMissing();
+
+            return;
+        }
+
         $pdo = $this->serverConnection();
         $name = $this->quotedName();
 
@@ -44,6 +61,23 @@ final class DatabaseAdmin
 
     public function createIfMissing(): void
     {
+        if ($this->config->isSqlite()) {
+            if ($this->config->database === ':memory:' || is_file($this->config->database)) {
+                return;
+            }
+
+            $dir = dirname($this->config->database);
+            if ($dir !== '' && !is_dir($dir) && !@mkdir($dir, 0775, true) && !is_dir($dir)) {
+                throw new MigrationException("Falha ao criar o diretório do banco SQLite '{$dir}'.");
+            }
+
+            if (@touch($this->config->database) === false) {
+                throw new MigrationException("Falha ao criar o arquivo SQLite '{$this->config->database}'.");
+            }
+
+            return;
+        }
+
         if ($this->exists()) {
             return;
         }
@@ -60,6 +94,10 @@ final class DatabaseAdmin
 
     public function exists(): bool
     {
+        if ($this->config->isSqlite()) {
+            return $this->config->database === ':memory:' || is_file($this->config->database);
+        }
+
         $pdo = $this->serverConnection();
 
         $sql = $this->config->driver === 'mysql'

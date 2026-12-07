@@ -9,6 +9,7 @@ use Diogodg\Neoorm\Codegen\Generator;
 use Diogodg\Neoorm\Codegen\RefAnnotationChecker;
 use Diogodg\Neoorm\Config;
 use Diogodg\Neoorm\Migrations\Command\Check;
+use Diogodg\Neoorm\Migrations\Command\Down;
 use Diogodg\Neoorm\Migrations\Command\Generate;
 use Diogodg\Neoorm\Migrations\Command\MigrationContext;
 use Diogodg\Neoorm\Migrations\Command\Pull;
@@ -49,6 +50,7 @@ final readonly class Application
         'generate:types',
         'migration:generate',
         'migration:up',
+        'migration:down',
         'migration:status',
         'db:check',
         'db:push',
@@ -70,16 +72,16 @@ final readonly class Application
         $arguments = Arguments::parse($argv);
         $command = $arguments->command;
 
+        if ($arguments->has('help') || in_array($command, ['help', '--help', '-h'], true)) {
+            $this->output->write($this->usage());
+
+            return 0;
+        }
+
         if ($command === null) {
             $this->output->write($this->usage());
 
             return 1;
-        }
-
-        if (in_array($command, ['help', '--help', '-h'], true)) {
-            $this->output->write($this->usage());
-
-            return 0;
         }
 
         if (!in_array($command, self::COMMANDS, true)) {
@@ -103,6 +105,7 @@ final readonly class Application
             'generate:types' => $this->generateTypes($arguments),
             'migration:generate' => $this->migrationGenerate($arguments),
             'migration:up' => $this->migrationUp($arguments),
+            'migration:down' => $this->migrationDown($arguments),
             'migration:status' => $this->migrationStatus($arguments),
             'db:check' => $this->databaseCheck($arguments),
             'db:push' => $this->databasePush($arguments),
@@ -163,7 +166,7 @@ final readonly class Application
 
     private function migrationGenerate(Arguments $arguments): int
     {
-        $this->reject($arguments, ['name', 'empty', 'dry-run', 'rename', 'allow-destructive']);
+        $this->reject($arguments, ['name', 'empty', 'dry-run', 'rename', 'allow-destructive', 'down']);
 
         $renames = $arguments->all('rename');
 
@@ -173,6 +176,7 @@ final readonly class Application
             $arguments->has('dry-run'),
             $renames === [] ? null : new MapRenameResolver($renames),
             $arguments->has('allow-destructive'),
+            $arguments->has('down'),
         );
 
         foreach ($result->warnings as $warning) {
@@ -190,14 +194,51 @@ final readonly class Application
     {
         $this->reject($arguments, ['to', 'step', 'dry-run']);
 
+        $step = null;
+        if ($arguments->has('step')) {
+            $step = $arguments->integer('step');
+            if ($step === null || $step < 1) {
+                throw new \InvalidArgumentException('--step exige um inteiro positivo.');
+            }
+        }
+
         (new Up($this->context()))->execute(
             $arguments->value('to'),
-            $arguments->integer('step'),
+            $step,
             $arguments->has('dry-run'),
         );
 
         // Nada pendente não é falha: `migration:up` num deploy roda toda vez, e sair 1
         // quando já estava tudo aplicado quebraria o deploy seguinte.
+        return 0;
+    }
+
+    private function migrationDown(Arguments $arguments): int
+    {
+        $this->reject($arguments, ['to', 'step', 'dry-run']);
+
+        $step = null;
+        if ($arguments->has('step')) {
+            $step = $arguments->integer('step');
+            if ($step === null || $step < 1) {
+                throw new \InvalidArgumentException('--step exige um inteiro positivo.');
+            }
+        }
+
+        $result = (new Down($this->context()))->execute(
+            $arguments->value('to'),
+            $step,
+            $arguments->has('dry-run'),
+        );
+
+        if ($result->dryRun) {
+            foreach ($result->reverted as $migration) {
+                foreach ($migration->statements as $statement) {
+                    $this->output->write('  ' . $statement);
+                }
+            }
+        }
+
         return 0;
     }
 
@@ -208,9 +249,8 @@ final readonly class Application
         $status = (new Status($this->context()))->execute();
 
         // Sai 1 quando há problema — migração alterada depois de aplicada, arquivo
-        // ausente, aplicação interrompida no meio. `status` num pipeline serve para
-        // decidir alguma coisa, e para isso o código de saída tem que significar algo.
-        return $status->problems() === [] ? 0 : 1;
+        // ausente, aplicação interrompida no meio, tags desconhecidas ou arquivos órfãos.
+        return $status->problems() === [] && $status->unknownTags === [] && $status->orphanFiles === [] ? 0 : 1;
     }
 
     private function databaseCheck(Arguments $arguments): int
@@ -225,11 +265,11 @@ final readonly class Application
 
     private function databasePush(Arguments $arguments): int
     {
-        $this->reject($arguments, ['dry-run', 'allow-destructive']);
+        $this->reject($arguments, ['dry-run', 'allow-destructive', 'force']);
 
         (new Push($this->context()))->execute(
             $arguments->has('dry-run'),
-            $arguments->has('allow-destructive'),
+            $arguments->has('allow-destructive') || $arguments->has('force'),
         );
 
         return 0;
@@ -237,10 +277,10 @@ final readonly class Application
 
     private function databasePull(Arguments $arguments): int
     {
-        $this->reject($arguments, ['write-to', 'only-declared']);
+        $this->reject($arguments, ['write-to', 'out', 'only-declared']);
 
         $result = (new Pull($this->context()))->execute(
-            $arguments->value('write-to'),
+            $arguments->value('write-to') ?? $arguments->value('out'),
             $arguments->has('only-declared'),
         );
 
@@ -308,14 +348,18 @@ final readonly class Application
               --check não escreve e sai 1 se o gerado divergir: é o gate de CI.
 
         Migrações:
-          migration:generate [--name=x] [--empty] [--dry-run]
+          migration:generate [--name=x] [--empty] [--dry-run] [--down]
                              [--rename=antiga:nova] [--allow-destructive]
               Escreve uma migração a partir da diferença entre os models e o último
               snapshot. Também roda sem banco.
               --rename pode repetir; use tabela.antiga:nova para coluna.
+              --down gera também o arquivo .down.sql reverso.
 
           migration:up [--to=tag] [--step=n] [--dry-run]
               Aplica as migrações pendentes, em ordem.
+
+          migration:down [--to=tag|base] [--step=n] [--dry-run]
+              Reverte migrações aplicadas usando .down.sql ou o diff reverso dos snapshots.
 
           migration:status
               O estado de cada migração. Sai 1 se houver problema.

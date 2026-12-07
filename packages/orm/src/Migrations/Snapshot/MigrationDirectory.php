@@ -113,6 +113,38 @@ final class MigrationDirectory
         return $this->path() . DIRECTORY_SEPARATOR . $this->sqlFileName($index, $tag);
     }
 
+    public function downSqlFileName(int $index, string $tag): string
+    {
+        return Snapshot::formatId($index) . '_' . $tag . '.down.sql';
+    }
+
+    public function downSqlPath(int $index, string $tag): string
+    {
+        return $this->path() . DIRECTORY_SEPARATOR . $this->downSqlFileName($index, $tag);
+    }
+
+    public function hasDownSql(int $index, string $tag): bool
+    {
+        return is_file($this->downSqlPath($index, $tag));
+    }
+
+    public function readDownSql(int $index, string $tag): string
+    {
+        $path = $this->downSqlPath($index, $tag);
+
+        if (!is_file($path)) {
+            throw new MigrationException("Arquivo de rollback ausente: '{$path}'.");
+        }
+
+        return $this->read($path);
+    }
+
+    public function writeDownSql(int $index, string $tag, string $sql): void
+    {
+        $this->ensure();
+        $this->atomicWrite($this->downSqlPath($index, $tag), $sql);
+    }
+
     public function hasSnapshot(int $index): bool
     {
         return is_file($this->snapshotPath($index));
@@ -185,7 +217,10 @@ final class MigrationDirectory
         }
 
         $files = glob($this->path() . DIRECTORY_SEPARATOR . '*.sql') ?: [];
-        $names = array_map('basename', $files);
+        $names = array_values(array_filter(
+            array_map('basename', $files),
+            static fn (string $name): bool => !str_ends_with($name, '.down.sql'),
+        ));
 
         // `sort` reindexa, então o resultado já é lista.
         sort($names, SORT_STRING);

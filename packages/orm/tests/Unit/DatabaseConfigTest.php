@@ -52,9 +52,9 @@ final class DatabaseConfigTest extends UnitTestCase
     public function testUnsupportedDriverIsRejectedAtConstruction(): void
     {
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessageMatches('/sqlite/');
+        $this->expectExceptionMessageMatches('/oracle/');
 
-        new DatabaseConfig('sqlite', 'localhost', '0', 'db', 'user', '');
+        new DatabaseConfig('oracle', 'localhost', '0', 'db', 'user', '');
     }
 
     public function testEmptyDatabaseNameIsRejected(): void

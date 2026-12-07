@@ -16,7 +16,7 @@ use Diogodg\Neoorm\Schema\Exception\InvalidIdentifierException;
  */
 final class IdentifierValidator
 {
-    public const PATTERN = '/^[a-zA-Z_][a-zA-Z0-9_]*$/';
+    public const PATTERN = '/^[a-zA-Z_][a-zA-Z0-9_]*$/D';
 
     private function __construct()
     {

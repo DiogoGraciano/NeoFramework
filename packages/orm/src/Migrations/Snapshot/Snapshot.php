@@ -201,9 +201,9 @@ final readonly class Snapshot
     {
         $normalized = strtolower(trim($dialect));
 
-        if (!in_array($normalized, ['mysql', 'pgsql'], true)) {
+        if (!in_array($normalized, ['mysql', 'pgsql', 'sqlite'], true)) {
             throw new MigrationException(
-                "Dialeto de snapshot inválido: '{$dialect}'. Use 'mysql' ou 'pgsql' — a grafia canônica "
+                "Dialeto de snapshot inválido: '{$dialect}'. Use 'mysql', 'pgsql' ou 'sqlite' — a grafia canônica "
                 . 'vem de DialectFactory.',
             );
         }

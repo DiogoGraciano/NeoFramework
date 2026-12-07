@@ -17,6 +17,40 @@ final class Connection
     private static ?PDO $pdo = null;
 
     /**
+     * Hook opcional para frameworks embrulharem o PDO (ex.: InstrumentedPdo).
+     *
+     * @var (callable(string, string, string, array<int,mixed>, DatabaseConfig):PDO)|null
+     */
+    private static mixed $pdoFactory = null;
+
+    /**
+     * @param (callable(string, string, string, array<int,mixed>, DatabaseConfig):PDO)|null $factory
+     */
+    public static function setPdoFactory(?callable $factory): void
+    {
+        self::$pdoFactory = $factory;
+    }
+
+    public static function createPdo(DatabaseConfig $config): PDO
+    {
+        $dsn = $config->dsn();
+        $options = DatabaseConfig::pdoOptions($config->driver);
+
+        if (is_callable(self::$pdoFactory)) {
+            $pdo = (self::$pdoFactory)($dsn, $config->user, $config->password, $options, $config);
+            if ($pdo instanceof PDO) {
+                return $pdo;
+            }
+        }
+
+        if ($config->isSqlite()) {
+            return new PDO($dsn, null, null, $options);
+        }
+
+        return new PDO($dsn, $config->user, $config->password, $options);
+    }
+
+    /**
      * connection constructor.
      * Privado para impedir a criação direta de instâncias (Singleton).
      */
@@ -81,5 +115,30 @@ final class Connection
         }
 
         self::$pdo = null;
+    }
+
+    /**
+     * Limpeza de fronteira entre requisições em runtimes persistentes.
+     *
+     * Desfaz qualquer transação esquecida aberta, zera a pilha de savepoints e
+     * descarta a conexão caso o socket já tenha sido fechado pelo servidor.
+     */
+    public static function resetAfterRequest(): void
+    {
+        if (self::$pdo === null) {
+            return;
+        }
+
+        try {
+            if (self::$pdo->inTransaction()) {
+                self::$pdo->rollBack();
+            }
+        } catch (PDOException) {
+            self::close();
+
+            return;
+        }
+
+        TransactionRegistry::flush(self::$pdo);
     }
 }

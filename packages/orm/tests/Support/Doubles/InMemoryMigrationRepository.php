@@ -124,4 +124,10 @@ final class InMemoryMigrationRepository implements MigrationRepository
             $error,
         );
     }
+
+    public function remove(string $tag): void
+    {
+        $this->calls[] = "remove:{$tag}";
+        unset($this->records[$tag]);
+    }
 }

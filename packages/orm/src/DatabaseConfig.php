@@ -29,9 +29,9 @@ final readonly class DatabaseConfig
         public string $charset = 'utf8mb4',
         public string $schema = '',
     ) {
-        if (!in_array($driver, ['mysql', 'pgsql'], true)) {
+        if (!in_array($driver, ['mysql', 'pgsql', 'sqlite'], true)) {
             throw new InvalidArgumentException(
-                "Driver de banco não suportado: '{$driver}'. Configure DRIVER como 'mysql' ou 'pgsql'.",
+                "Driver de banco não suportado: '{$driver}'. Configure DRIVER como 'mysql', 'pgsql' ou 'sqlite'.",
             );
         }
 
@@ -67,9 +67,14 @@ final readonly class DatabaseConfig
         return $this->driver === 'pgsql';
     }
 
+    public function isSqlite(): bool
+    {
+        return $this->driver === 'sqlite';
+    }
+
     /**
      * Schema efetivo do PostgreSQL. No MySQL o conceito não existe: o "schema"
-     * é o próprio banco.
+     * é o próprio banco. No SQLite o schema principal é `main`.
      */
     public function effectiveSchema(): string
     {
@@ -77,11 +82,19 @@ final readonly class DatabaseConfig
             return $this->database;
         }
 
+        if ($this->isSqlite()) {
+            return 'main';
+        }
+
         return $this->schema !== '' ? $this->schema : 'public';
     }
 
     public function dsn(): string
     {
+        if ($this->isSqlite()) {
+            return 'sqlite:' . $this->database;
+        }
+
         if ($this->isMysql()) {
             return sprintf(
                 'mysql:host=%s;port=%s;dbname=%s;charset=%s',
@@ -101,6 +114,10 @@ final readonly class DatabaseConfig
      */
     public function serverDsn(): string
     {
+        if ($this->isSqlite()) {
+            return 'sqlite:' . $this->database;
+        }
+
         if ($this->isMysql()) {
             return sprintf('mysql:host=%s;port=%s;charset=%s', $this->host, $this->port, $this->charset);
         }
@@ -166,11 +183,15 @@ final readonly class DatabaseConfig
 
     public function connect(): PDO
     {
-        return new PDO($this->dsn(), $this->user, $this->password, self::pdoOptions($this->driver));
+        return Connection::createPdo($this);
     }
 
     public function connectToServer(): PDO
     {
+        if ($this->isSqlite()) {
+            return new PDO($this->dsn(), null, null, self::pdoOptions($this->driver));
+        }
+
         return new PDO($this->serverDsn(), $this->user, $this->password, self::pdoOptions($this->driver));
     }
 }

@@ -44,6 +44,12 @@ final class SchemaValidator
             $errors = [...$errors, ...$this->validateColumn($table, $column, $dialect)];
         }
 
+        if ($dialect === 'mysql' && $table->comment !== null && self::hasNonBmpCharacter($table->comment)) {
+            $errors[] = "{$table->name}: o comentário da tabela tem caractere fora do BMP (emoji, por exemplo). O "
+                . 'MySQL guarda comentário em utf8mb3 e o devolve como "?", o que faria a tabela '
+                . 'divergir do banco em toda comparação.';
+        }
+
         $errors = [...$errors, ...$this->validatePrimaryKey($table)];
         $errors = [...$errors, ...$this->validateAutoIncrement($table)];
         $errors = [...$errors, ...$this->validateColumnReferences($table)];
@@ -280,11 +286,19 @@ final class SchemaValidator
             }
 
             // Um SET NULL numa coluna NOT NULL só falha quando a linha pai é
-            // removida — em produção, muito depois da migração.
+            // removida ou atualizada — em produção, muito depois da migração.
             if ($foreignKey->onDelete->value === 'SET NULL') {
                 foreach ($foreignKey->columns as $column) {
                     if ($table->hasColumn($column) && $table->columns[$column]->notNull) {
                         $errors[] = "{$table->name}.{$column}: ON DELETE SET NULL exige coluna que aceite NULL.";
+                    }
+                }
+            }
+
+            if ($foreignKey->onUpdate->value === 'SET NULL') {
+                foreach ($foreignKey->columns as $column) {
+                    if ($table->hasColumn($column) && $table->columns[$column]->notNull) {
+                        $errors[] = "{$table->name}.{$column}: ON UPDATE SET NULL exige coluna que aceite NULL.";
                     }
                 }
             }

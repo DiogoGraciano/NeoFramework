@@ -223,14 +223,18 @@ final readonly class InsertBuilder
 
         $id = $this->executor->lastInsertId();
 
-        // O MySQL devolve a string '0' — não `false` — quando o statement não gerou id
-        // nenhum. Sem tratar as duas formas, o `WHERE` sairia com zero e a releitura
-        // falharia lá na frente, com uma mensagem sobre a linha não existir.
+        // O MySQL devolve '0' quando a chave primária foi informada explicitamente
+        // no payload em vez de gerada pelo AUTO_INCREMENT.
         if ($id === false || $id === '' || $id === '0') {
-            throw new QueryException(
-                "Não foi possível recuperar o id gerado em {$this->table->tableName()}: o banco "
-                . "não reportou valor para a coluna auto incremento '{$primary}'.",
-            );
+            $explicit = $this->payloads[0][$primary] ?? null;
+            if (is_int($explicit) || (is_string($explicit) && $explicit !== '')) {
+                $id = (string) $explicit;
+            } else {
+                throw new QueryException(
+                    "Não foi possível recuperar o id gerado em {$this->table->tableName()}: o banco "
+                    . "não reportou valor para a coluna auto incremento '{$primary}'.",
+                );
+            }
         }
 
         $row = $this->executor->select()

@@ -34,7 +34,7 @@ final readonly class Sql implements Expression
     {
         $this->binds = Value::wrapAll($binds);
 
-        $markers = substr_count($fragment, '?');
+        $markers = count(self::placeholderOffsets($fragment));
 
         if ($markers !== count($this->binds)) {
             throw new \InvalidArgumentException(
@@ -43,5 +43,49 @@ final readonly class Sql implements Expression
                 . 'sem contexto, por um erro que aponta o fragmento.',
             );
         }
+    }
+
+    /**
+     * Localiza os offsets dos marcadores `?` fora de literais SQL entre aspas simples
+     * e ignorando operadores JSONB do PostgreSQL (`?|`, `?&`).
+     *
+     * @return list<int>
+     */
+    public static function placeholderOffsets(string $fragment): array
+    {
+        $offsets = [];
+        $length = strlen($fragment);
+        $inSingleQuote = false;
+
+        for ($i = 0; $i < $length; $i++) {
+            $ch = $fragment[$i];
+
+            if ($inSingleQuote) {
+                if ($ch === "'") {
+                    if ($i + 1 < $length && $fragment[$i + 1] === "'") {
+                        $i++;
+                    } else {
+                        $inSingleQuote = false;
+                    }
+                }
+                continue;
+            }
+
+            if ($ch === "'") {
+                $inSingleQuote = true;
+                continue;
+            }
+
+            if ($ch === '?') {
+                $next = $i + 1 < $length ? $fragment[$i + 1] : '';
+                if ($next === '|' || $next === '&') {
+                    $i++;
+                    continue;
+                }
+                $offsets[] = $i;
+            }
+        }
+
+        return $offsets;
     }
 }

@@ -25,7 +25,12 @@ final class DeleteCompiler
 
         $binds ??= new BindCollector();
 
-        $sql = 'DELETE FROM ' . $dialect->quoteIdentifier($state->from->name);
+        $target = $dialect->quoteIdentifier($state->from->name);
+        if ($state->from->alias !== null) {
+            $target .= ' AS ' . $dialect->quoteIdentifier($state->from->alias);
+        }
+
+        $sql = 'DELETE FROM ' . $target;
 
         if ($state->where !== null) {
             $sql .= ' WHERE ' . $this->expressions->compile($state->where, $dialect, $binds);

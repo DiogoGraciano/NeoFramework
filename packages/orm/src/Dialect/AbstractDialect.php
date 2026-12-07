@@ -132,7 +132,7 @@ abstract class AbstractDialect implements Dialect
      */
     final protected function safeOptionValue(string $value, string $context): string
     {
-        if (preg_match('/^[A-Za-z0-9_]+$/', $value) !== 1) {
+        if (preg_match('/^[A-Za-z0-9_]+$/D', $value) !== 1) {
             throw new InvalidIdentifierException(
                 "{$context} inválido: '{$value}'. Use apenas letras, dígitos e underscore.",
             );

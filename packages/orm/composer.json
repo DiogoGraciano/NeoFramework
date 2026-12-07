@@ -1,6 +1,6 @@
 {
     "name": "diogodg/neoorm",
-    "description": "NeoORM é uma classe para mapeamento de um banco de dados Mysql/Pgsql",
+    "description": "ORM relacional, query builder tipado, schema e migrações para MySQL e PostgreSQL (PHP 8.4+)",
     "type": "library",
     "license": "MIT",
     "autoload": {
@@ -67,7 +67,7 @@
             "phpunit --configuration phpunit-pgsql.xml --group regression",
             "phpunit --configuration phpunit-mysql.xml --group regression"
         ],
-        "test:coverage": "php -d pcov.enabled=1 vendor/bin/phpunit --configuration phpunit.xml --testsuite unit --coverage-html build/coverage --coverage-clover build/clover.xml",
+        "test:coverage": "php -d pcov.enabled=1 phpunit --configuration phpunit.xml --testsuite unit --coverage-html build/coverage --coverage-clover build/clover.xml",
         "test:snapshots": "UPDATE_SNAPSHOTS=1 phpunit --configuration phpunit.xml --testsuite unit",
         "test:types": "phpstan analyse --configuration phpstan.neon"
     },

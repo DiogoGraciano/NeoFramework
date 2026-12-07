@@ -85,9 +85,14 @@ final class InsertEmitter
     private function nativeType(ColumnPlan $column): string
     {
         if ($column->needsUnspecified()) {
+            $base = $column->type->asNullable(false)->native();
+            if ($base === 'mixed') {
+                return 'mixed';
+            }
+
             // O único caso em que o tipo cresce: `T|Unspecified|null`. Verboso, e é a
             // única forma de distinguir "grave NULL" de "deixe o default".
-            return $column->type->asNullable(false)->native() . '|Unspecified|null';
+            return $base . '|Unspecified|null';
         }
 
         return $column->isOptionalOnInsert()
@@ -98,7 +103,12 @@ final class InsertEmitter
     private function docType(ColumnPlan $column): string
     {
         if ($column->needsUnspecified()) {
-            return $column->type->asNullable(false)->docblock() . '|Unspecified|null';
+            $base = $column->type->asNullable(false)->docblock();
+            if ($base === 'mixed') {
+                return 'mixed';
+            }
+
+            return $base . '|Unspecified|null';
         }
 
         return $column->isOptionalOnInsert()

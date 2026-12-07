@@ -99,7 +99,7 @@ final readonly class Binder
      */
     private function boolean(bool $value): array
     {
-        return $this->dialect->name() === 'mysql'
+        return in_array($this->dialect->name(), ['mysql', 'sqlite'], true)
             ? [$value ? 1 : 0, PDO::PARAM_INT]
             : [$value, PDO::PARAM_BOOL];
     }

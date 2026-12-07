@@ -7,6 +7,7 @@ namespace Tests\Unit\Diff;
 use Diogodg\Neoorm\Dialect\DialectFactory;
 use Diogodg\Neoorm\Dialect\SqlWriter;
 use Diogodg\Neoorm\Migrations\Diff\SchemaDiffer;
+use Diogodg\Neoorm\Migrations\Exception\UnsupportedOperationException;
 use Diogodg\Neoorm\Migrations\Snapshot\Snapshot;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Support\Concerns\DialectProviders;
@@ -51,20 +52,26 @@ final class DiffCompilesOnBothDialectsTest extends UnitTestCase
             Snapshot::initial($dialect, $to),
         );
 
-        $statements = DialectFactory::for($dialect)->compileAll($operations);
+        try {
+            $statements = DialectFactory::for($dialect)->compileAll($operations);
+        } catch (UnsupportedOperationException) {
+            // SQLite não suporta ALTER COLUMN nem ADD/DROP PK/FK/CHECK em tabelas existentes.
+            $this->assertSame('sqlite', $dialect);
+
+            return;
+        }
 
         foreach ($statements as $sql) {
             $this->assertNotSame('', trim($sql));
             $this->assertStringNotContainsString(';', $sql);
         }
 
-        // Um diff não vazio que compila para nenhum statement é uma migração que diz
-        // ter mudado algo e não muda nada. O único caso legítimo é o de opções de
-        // tabela no PostgreSQL, onde engine e collation não existem.
+        // Um diff não vazio que compila para nenhum statement só é legítimo quando o banco não
+        // possui o conceito (opções de tabela no PostgreSQL; opções e comentários no SQLite).
         if (!$operations->isEmpty() && $statements === []) {
-            $this->assertSame(
-                'pgsql',
+            $this->assertContains(
                 $dialect,
+                ['pgsql', 'sqlite'],
                 "O caso '{$pair}' gerou operações mas nenhum statement em {$dialect}.",
             );
         }

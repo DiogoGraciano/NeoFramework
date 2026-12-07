@@ -65,12 +65,33 @@ final class DialectContractTest extends UnitTestCase
         $this->assertCount(20, self::declaredOperationClasses());
     }
 
+    /** Operações que o `ALTER TABLE` do SQLite não suporta nativamente. */
+    private const SQLITE_UNSUPPORTED_OPERATIONS = [
+        'alter_column',
+        'add_primary_key',
+        'drop_primary_key',
+        'add_foreign_key',
+        'drop_foreign_key',
+        'add_check_constraint',
+        'drop_check_constraint',
+    ];
+
     #[DataProvider('dialects')]
     public function testEveryDialectCompilesEveryOperation(string $dialect): void
     {
         $compiler = DialectFactory::for($dialect);
 
         foreach (Ops::catalog() as $label => $operation) {
+            if ($dialect === 'sqlite' && in_array($label, self::SQLITE_UNSUPPORTED_OPERATIONS, true)) {
+                try {
+                    $compiler->compile($operation);
+                    $this->fail("sqlite deveria recusar {$label} com UnsupportedOperationException.");
+                } catch (UnsupportedOperationException) {
+                    $this->addToAssertionCount(1);
+                }
+                continue;
+            }
+
             $statements = $compiler->compile($operation);
 
             foreach ($statements as $sql) {
@@ -86,19 +107,26 @@ final class DialectContractTest extends UnitTestCase
     }
 
     /**
-     * `SetTableOptions` no PostgreSQL é o único caso legítimo de lista vazia — e é
-     * uma lista vazia por não haver o conceito, não por falta de implementação.
+     * `SetTableOptions` (no pgsql/sqlite) e `SetTableComment` (no sqlite) são os únicos casos
+     * legítimos de lista vazia — por não haver o conceito no banco, não por falta de implementação.
      */
     #[DataProvider('dialects')]
     public function testOnlyTableOptionsMayCompileToNothing(string $dialect): void
     {
         $compiler = DialectFactory::for($dialect);
+        $allowedEmpty = $dialect === 'sqlite'
+            ? ['set_table_options', 'set_table_comment']
+            : ['set_table_options'];
 
         foreach (Ops::catalog() as $label => $operation) {
+            if ($dialect === 'sqlite' && in_array($label, self::SQLITE_UNSUPPORTED_OPERATIONS, true)) {
+                continue;
+            }
+
             if ($compiler->compile($operation) === []) {
-                $this->assertSame(
-                    'set_table_options',
+                $this->assertContains(
                     $label,
+                    $allowedEmpty,
                     "{$dialect}/{$label} não gerou nenhum statement. Operação que compila para nada "
                     . 'desaparece da migração sem aviso.',
                 );
@@ -110,7 +138,13 @@ final class DialectContractTest extends UnitTestCase
     public function testCompileAllConcatenatesInOrder(string $dialect): void
     {
         $compiler = DialectFactory::for($dialect);
-        $catalog = array_values(Ops::catalog());
+        $catalog = [];
+        foreach (Ops::catalog() as $label => $operation) {
+            if ($dialect === 'sqlite' && in_array($label, self::SQLITE_UNSUPPORTED_OPERATIONS, true)) {
+                continue;
+            }
+            $catalog[] = $operation;
+        }
 
         $expected = [];
 
@@ -290,21 +324,26 @@ final class DialectContractTest extends UnitTestCase
         foreach (['pgsql', 'postgres', 'postgresql', 'PgSQL'] as $spelling) {
             $this->assertSame('pgsql', DialectFactory::for($spelling)->name());
         }
+
+        foreach (['sqlite', 'sqlite3', 'SQLite'] as $spelling) {
+            $this->assertSame('sqlite', DialectFactory::for($spelling)->name());
+        }
     }
 
     public function testAnUnknownDriverFailsWithTheSupportedList(): void
     {
         $this->expectException(MigrationException::class);
-        $this->expectExceptionMessageMatches('/sqlite.*mysql, pgsql/s');
+        $this->expectExceptionMessageMatches('/oracle.*mysql, pgsql, sqlite/s');
 
-        DialectFactory::for('sqlite');
+        DialectFactory::for('oracle');
     }
 
     public function testSupportsAnswersWithoutConstructing(): void
     {
         $this->assertTrue(DialectFactory::supports('mysql'));
         $this->assertTrue(DialectFactory::supports('postgres'));
-        $this->assertFalse(DialectFactory::supports('sqlite'));
+        $this->assertTrue(DialectFactory::supports('sqlite'));
+        $this->assertFalse(DialectFactory::supports('oracle'));
     }
 
     // ------------------------------------------------------------------- DML

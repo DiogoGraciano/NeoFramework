@@ -90,8 +90,10 @@ final class SchemaDiffer
             // referenciada. Soltar toda referência antes de qualquer remoção é o que
             // torna a ordem irrelevante para o banco, e é o que deixa a ordenação
             // topológica ser o que ela deveria ser: legibilidade.
-            foreach ($fromTable->foreignKeys as $name => $unused) {
-                $operations[] = new DropForeignKey($fromName, $name);
+            if ($from->dialect !== 'sqlite') {
+                foreach ($fromTable->foreignKeys as $name => $unused) {
+                    $operations[] = new DropForeignKey($fromName, $name);
+                }
             }
 
             $operations[] = new DropTable($fromName);
@@ -103,7 +105,7 @@ final class SchemaDiffer
 
         foreach ($to->tables() as $toName => $toTable) {
             if (!isset($survivors[$toName])) {
-                $operations = [...$operations, new CreateTable($toTable), ...$this->constraintsOf($toTable)];
+                $operations = [...$operations, new CreateTable($toTable), ...$this->constraintsOf($toTable, $to->dialect)];
             }
         }
 
@@ -501,7 +503,7 @@ final class SchemaDiffer
      *
      * @return list<SchemaOperation>
      */
-    private function constraintsOf(TableDefinition $table): array
+    private function constraintsOf(TableDefinition $table, string $dialect = 'mysql'): array
     {
         $operations = [];
 
@@ -513,12 +515,16 @@ final class SchemaDiffer
             $operations[] = new CreateIndex($table->name, $index);
         }
 
-        foreach ($table->checks as $check) {
-            $operations[] = new AddCheckConstraint($table->name, $check);
-        }
+        // No SQLite, CHECK e FOREIGN KEY de uma tabela nova já vão inline no CREATE TABLE
+        // porque o banco não possui `ALTER TABLE ... ADD CONSTRAINT`.
+        if ($dialect !== 'sqlite') {
+            foreach ($table->checks as $check) {
+                $operations[] = new AddCheckConstraint($table->name, $check);
+            }
 
-        foreach ($table->foreignKeys as $foreignKey) {
-            $operations[] = new AddForeignKey($table->name, $foreignKey);
+            foreach ($table->foreignKeys as $foreignKey) {
+                $operations[] = new AddForeignKey($table->name, $foreignKey);
+            }
         }
 
         return $operations;

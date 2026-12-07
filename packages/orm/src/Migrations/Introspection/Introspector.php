@@ -30,8 +30,9 @@ final class Introspector
         $this->reader = match ($config->driver) {
             'mysql' => new MysqlCatalogReader($pdo, $config->database),
             'pgsql' => new PgsqlCatalogReader($pdo, $config->effectiveSchema()),
+            'sqlite' => new SqliteCatalogReader($pdo),
             default => throw new MigrationException(
-                "Sem introspector para o driver '{$config->driver}'. Suportados: mysql, pgsql.",
+                "Sem introspector para o driver '{$config->driver}'. Suportados: mysql, pgsql, sqlite.",
             ),
         };
     }

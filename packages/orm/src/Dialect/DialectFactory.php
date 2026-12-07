@@ -30,15 +30,16 @@ final class DialectFactory
         return match (self::canonicalName($driver)) {
             'mysql' => self::mysql(),
             'pgsql' => self::pgsql($schema),
+            'sqlite' => self::sqlite(),
             default => throw new MigrationException(
-                "Driver sem dialeto de migração: '{$driver}'. Suportados: mysql, pgsql.",
+                "Driver sem dialeto de migração: '{$driver}'. Suportados: mysql, pgsql, sqlite.",
             ),
         };
     }
 
     public static function supports(string $driver): bool
     {
-        return in_array(self::canonicalName($driver), ['mysql', 'pgsql'], true);
+        return in_array(self::canonicalName($driver), ['mysql', 'pgsql', 'sqlite'], true);
     }
 
     public static function mysql(): Dialect
@@ -49,6 +50,11 @@ final class DialectFactory
     public static function pgsql(?string $schema = null): Dialect
     {
         return new PgsqlDialect($schema);
+    }
+
+    public static function sqlite(): Dialect
+    {
+        return new SqliteDialect();
     }
 
     /**
@@ -63,7 +69,7 @@ final class DialectFactory
      */
     public static function all(): array
     {
-        return ['mysql' => self::mysql(), 'pgsql' => self::pgsql()];
+        return ['mysql' => self::mysql(), 'pgsql' => self::pgsql(), 'sqlite' => self::sqlite()];
     }
 
     /**
@@ -74,6 +80,7 @@ final class DialectFactory
         return match (strtolower(trim($driver))) {
             'mysql', 'mariadb' => 'mysql',
             'pgsql', 'postgres', 'postgresql' => 'pgsql',
+            'sqlite', 'sqlite3' => 'sqlite',
             default => strtolower(trim($driver)),
         };
     }

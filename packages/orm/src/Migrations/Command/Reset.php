@@ -51,13 +51,12 @@ final class Reset
 
         $this->context->output->warning("Recriando o banco '{$database}'...");
 
-        (new DatabaseAdmin($this->context->database))->recreate();
-
-        // A conexão anterior aponta para um banco que não existe mais. Sem fechá-la, o primeiro
-        // statement seguinte falharia com um erro sobre o banco ausente — a duas camadas de
-        // distância da causa.
+        // Fecha qualquer sessão aberta ANTES de derrubar o banco: no PostgreSQL
+        // DROP DATABASE falha se existir uma conexão ativa na mesma base.
         Connection::close();
         $this->context->reconnect();
+
+        (new DatabaseAdmin($this->context->database))->recreate();
 
         $result = (new Up($this->context))->execute();
 

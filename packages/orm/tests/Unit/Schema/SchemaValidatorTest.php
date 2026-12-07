@@ -383,9 +383,9 @@ final class SchemaValidatorTest extends UnitTestCase
 
     public function testAnUnknownDialectIsReportedInsteadOfSilentlyPassing(): void
     {
-        $errors = $this->validator->validate(Ir::geographySchema(), 'sqlite');
+        $errors = $this->validator->validate(Ir::geographySchema(), 'oracle');
 
         $this->assertNotEmpty($errors);
-        $this->assertStringContainsString('sqlite', $errors[0]);
+        $this->assertStringContainsString('oracle', $errors[0]);
     }
 }

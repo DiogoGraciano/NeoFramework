@@ -84,7 +84,7 @@ final class SnapshotTest extends UnitTestCase
         $this->expectException(MigrationException::class);
         $this->expectExceptionMessageMatches('/DialectFactory/');
 
-        new Snapshot('sqlite', '0000', null, SchemaDefinition::empty());
+        new Snapshot('oracle', '0000', null, SchemaDefinition::empty());
     }
 
     public function testTheDialectIsNormalizedToLowercase(): void
