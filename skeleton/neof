@@ -1,0 +1,8 @@
+#!/usr/bin/env php
+<?php
+
+require 'vendor/autoload.php';
+
+\NeoFramework\Core\Support\ProjectRoot::set(__DIR__);
+
+require 'vendor/bin/neof';
