@@ -97,7 +97,8 @@
     },
     "suggest": {
         "aws/aws-sdk-php": "Required for the S3 disk of FileStorage",
-        "league/flysystem-aws-s3-v3": "Required for the S3 disk of FileStorage"
+        "league/flysystem-aws-s3-v3": "Required for the S3 disk of FileStorage",
+        "workerman/workerman": "Required for NeoFramework\\Core\\Runtime\\WorkermanWorker (optional ext-event for maximum throughput)"
     },
     "config": {
         "allow-plugins": {

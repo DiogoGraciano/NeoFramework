@@ -114,7 +114,8 @@
         "league/flysystem-aws-s3-v3": "Required for the S3 disk of FileStorage",
         "nyholm/psr7": "Required for the NeoFramework\\RoadRunner worker adapter",
         "open-telemetry/api": "Required for the NeoFramework\\OpenTelemetry adapter",
-        "spiral/roadrunner-http": "Required for the NeoFramework\\RoadRunner worker adapter"
+        "spiral/roadrunner-http": "Required for the NeoFramework\\RoadRunner worker adapter",
+        "workerman/workerman": "Required for NeoFramework\\Core\\Runtime\\WorkermanWorker (optional ext-event for maximum throughput)"
     },
     "config": {
         "allow-plugins": {
