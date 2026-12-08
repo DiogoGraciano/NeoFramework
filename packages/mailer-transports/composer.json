@@ -1,0 +1,59 @@
+{
+    "name": "neoframework/mailer-transports",
+    "description": "Transports HTTP de e-mail (Resend, Postmark, Mailgun, Brevo e AWS SES) com failover e round-robin para o NeoFramework Core",
+    "type": "library",
+    "keywords": [
+        "mail",
+        "mailer",
+        "resend",
+        "postmark",
+        "mailgun",
+        "brevo",
+        "ses",
+        "failover",
+        "neoframework"
+    ],
+    "homepage": "https://github.com/DiogoGraciano/NeoFramework",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Diogo Graciano",
+            "email": "138625607+DiogoGraciano@users.noreply.github.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/DiogoGraciano/NeoFramework/issues",
+        "source": "https://github.com/DiogoGraciano/NeoFramework"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "guzzlehttp/guzzle": "^7.15.2",
+        "guzzlehttp/psr7": "^2.7",
+        "neoframework/core": "^2.0",
+        "psr/http-client": "^1.0",
+        "psr/http-message": "^2.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5.8"
+    },
+    "autoload": {
+        "psr-4": {
+            "NeoFramework\\MailerTransports\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "NeoFramework\\MailerTransports\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

@@ -52,8 +52,28 @@ Cada módulo opcional é um pacote independente no Packagist — ao instalar com
 | Pacote | Comando de instalação | O que traz automaticamente |
 |---|---|---|
 | **Image GD** | `composer require neoframework/image-gd` | `GdImageProcessor` + validação de `ext-gd` e `ext-exif` |
+| **Image Imagick** | `composer require neoframework/image-imagick` | `ImagickImageProcessor` (WebP/AVIF/HEIC + proteção pixel-bomb) |
+| **ClamAV** | `composer require neoframework/clamav` | `ClamAvUploadScanner` (`UploadScannerInterface`) via TCP/Unix socket |
 | **OpenTelemetry** | `composer require neoframework/opentelemetry` | `OpenTelemetryTracer` / métricas + `open-telemetry/api` |
 | **RoadRunner** | `composer require neoframework/roadrunner` | `RoadRunnerWorker` / `SessionBridge` + `spiral/roadrunner-http` e `nyholm/psr7` |
+| **Lock** | `composer require neoframework/lock` | Locks distribuídos (Redis, PDO, `flock`) e `IdempotencyMiddleware` |
+| **I18n** | `composer require neoframework/i18n` | Tradução ICU (`ext-intl`), `LocaleMiddleware` e `ProblemDetailsTranslator` |
+| **HTTP Client** | `composer require neoframework/http-client` | Cliente PSR-18 com retry, circuit breaker, tracing e `FakeHttpClient` |
+| **Features** | `composer require neoframework/features` | Feature flags, rollouts determinísticos e `#[Feature]` + `FeatureGateMiddleware` |
+| **Notifications** | `composer require neoframework/notifications` | Notificações (`mail`, `database`, `webhook`, SMS, WebPush) + filas |
+| **Mailer Transports** | `composer require neoframework/mailer-transports` | Transportes HTTP (Resend, Postmark, Mailgun, Brevo, SES) + failover |
+| **OAuth & Passkeys** | `composer require neoframework/oauth` | OAuth2/OIDC com PKCE, TOTP 2FA, recovery codes e WebAuthn/Passkeys |
+| **Webhooks** | `composer require neoframework/webhooks` | Verificação HMAC + anti-replay e disparo assinado com histórico PDO |
+| **Queue Database** | `composer require neoframework/queue-database` | Driver de fila PDO (`SKIP LOCKED`), DLQ, backoff, `JobChain` e `JobBatch` |
+| **Queue AMQP** | `composer require neoframework/queue-amqp` | Driver AMQP/RabbitMQ com DLX e retry exponencial por TTL |
+| **Queue SQS** | `composer require neoframework/queue-sqs` | Driver AWS SQS / LocalStack nativo (SigV4 sem SDK externo) |
+| **Workflow** | `composer require neoframework/workflow` | Máquina de estados sobre Backed Enums, `PolicyRegistry` e Mermaid |
+| **Broadcast** | `composer require neoframework/broadcast` | Tempo real via Mercure, Redis SSE e WebSockets (Swoole/Workerman) |
+| **Inertia** | `composer require neoframework/inertia` | Adapter Inertia.js integrado ao Vite com lazy/defer/merge props e SSR |
+| **Search** | `composer require neoframework/search` | Busca full-text (Meilisearch, Typesense, Elasticsearch e PostgreSQL `tsvector`) |
+| **Serializer** | `composer require neoframework/serializer` | `#[Groups]`, `#[Sensitive]`, `JsonResource`, paginação e OpenAPI 3.1 |
+| **Inspector** | `composer require neoframework/inspector` | Observabilidade persistente, `MetricsAggregator` e painel protegido |
+| **Tinker** | `composer require neoframework/tinker` | REPL `php neof tinker` com aliases curtos (PsySH ou shell PHP nativo) |
 
 Recursos embutidos no Core que usam SDKs externos sob demanda:
 
@@ -170,9 +190,7 @@ npm run docs:build   # gera o site estático em docs/.vitepress/dist
 |---|---|
 | [`packages/core`](packages/core) | Kernel HTTP, roteamento, validação/DTOs, OpenAPI 3.1, auth, filas, templates, Vite e CLI `neof` |
 | [`packages/orm`](packages/orm) | NeoORM: schema em código, geração de tipos, query builder tipado e migrações (`neoorm`) |
-| [`packages/image`](packages/image) | Processamento de imagens via GD (redimensionamento, EXIF e conversão WebP) |
-| [`packages/opentelemetry`](packages/opentelemetry) | Adapters de tracing e métricas para OpenTelemetry |
-| [`packages/roadrunner`](packages/roadrunner) | Worker HTTP PSR-7 para RoadRunner e `SessionBridge` |
+| [`packages/*`](packages/README.md) | 23 pacotes opcionais e adapters oficiais (locks, i18n, filas, auth, realtime, DX e mídia) |
 | [`skeleton`](skeleton) | Esqueleto de referência para novas aplicações |
 | [`docs`](docs) | Portal unificado de documentação (VitePress) |
 | [`benchmarks`](benchmarks) | Suíte reproduzível TechEmpower Round 23 (Docker + `wrk`) |

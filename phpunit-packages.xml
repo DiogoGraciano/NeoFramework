@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/12.5/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         stopOnFailure="false"
+         processIsolation="false"
+         backupGlobals="false"
+         cacheDirectory=".phpunit.cache"
+         backupStaticProperties="false">
+  <testsuites>
+    <testsuite name="NeoFramework Packages">
+      <directory>packages/broadcast/tests</directory>
+      <directory>packages/clamav/tests</directory>
+      <directory>packages/features/tests</directory>
+      <directory>packages/http-client/tests</directory>
+      <directory>packages/i18n/tests</directory>
+      <directory>packages/image-imagick/tests</directory>
+      <directory>packages/inertia/tests</directory>
+      <directory>packages/inspector/tests</directory>
+      <directory>packages/lock/tests</directory>
+      <directory>packages/mailer-transports/tests</directory>
+      <directory>packages/notifications/tests</directory>
+      <directory>packages/oauth/tests</directory>
+      <directory>packages/queue-amqp/tests</directory>
+      <directory>packages/queue-database/tests</directory>
+      <directory>packages/queue-sqs/tests</directory>
+      <directory>packages/search/tests</directory>
+      <directory>packages/serializer/tests</directory>
+      <directory>packages/tinker/tests</directory>
+      <directory>packages/webhooks/tests</directory>
+      <directory>packages/workflow/tests</directory>
+    </testsuite>
+  </testsuites>
+  <php>
+    <ini name="memory_limit" value="1G"/>
+  </php>
+</phpunit>

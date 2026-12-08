@@ -35,12 +35,52 @@ jobs:
             repo: DiogoGraciano/neoframework-core-split
           - directory: packages/orm
             repo: DiogoGraciano/neoframework-orm
+          - directory: packages/broadcast
+            repo: DiogoGraciano/neoframework-broadcast
+          - directory: packages/clamav
+            repo: DiogoGraciano/neoframework-clamav
+          - directory: packages/features
+            repo: DiogoGraciano/neoframework-features
+          - directory: packages/http-client
+            repo: DiogoGraciano/neoframework-http-client
+          - directory: packages/i18n
+            repo: DiogoGraciano/neoframework-i18n
           - directory: packages/image
             repo: DiogoGraciano/neoframework-image-gd
+          - directory: packages/image-imagick
+            repo: DiogoGraciano/neoframework-image-imagick
+          - directory: packages/inertia
+            repo: DiogoGraciano/neoframework-inertia
+          - directory: packages/inspector
+            repo: DiogoGraciano/neoframework-inspector
+          - directory: packages/lock
+            repo: DiogoGraciano/neoframework-lock
+          - directory: packages/mailer-transports
+            repo: DiogoGraciano/neoframework-mailer-transports
+          - directory: packages/notifications
+            repo: DiogoGraciano/neoframework-notifications
+          - directory: packages/oauth
+            repo: DiogoGraciano/neoframework-oauth
           - directory: packages/opentelemetry
             repo: DiogoGraciano/neoframework-opentelemetry
+          - directory: packages/queue-amqp
+            repo: DiogoGraciano/neoframework-queue-amqp
+          - directory: packages/queue-database
+            repo: DiogoGraciano/neoframework-queue-database
+          - directory: packages/queue-sqs
+            repo: DiogoGraciano/neoframework-queue-sqs
           - directory: packages/roadrunner
             repo: DiogoGraciano/neoframework-roadrunner
+          - directory: packages/search
+            repo: DiogoGraciano/neoframework-search
+          - directory: packages/serializer
+            repo: DiogoGraciano/neoframework-serializer
+          - directory: packages/tinker
+            repo: DiogoGraciano/neoframework-tinker
+          - directory: packages/webhooks
+            repo: DiogoGraciano/neoframework-webhooks
+          - directory: packages/workflow
+            repo: DiogoGraciano/neoframework-workflow
           - directory: skeleton
             repo: DiogoGraciano/neoframework-skeleton
 

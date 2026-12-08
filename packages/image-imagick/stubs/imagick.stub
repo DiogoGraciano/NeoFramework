@@ -1,0 +1,79 @@
+<?php
+
+class ImagickException extends Exception
+{
+}
+
+class Imagick
+{
+    /**
+     * @param string|list<string>|null $files
+     */
+    public function __construct(string|array|null $files = null)
+    {
+    }
+
+    public function pingImageBlob(string $image): bool
+    {
+    }
+
+    public function readImageBlob(string $image, ?string $filename = null): bool
+    {
+    }
+
+    public function getImageWidth(): int
+    {
+    }
+
+    public function getImageHeight(): int
+    {
+    }
+
+    public function getImageMimeType(): string
+    {
+    }
+
+    public function getNumberImages(): int
+    {
+    }
+
+    public function coalesceImages(): Imagick
+    {
+    }
+
+    public function autoOrient(): bool
+    {
+    }
+
+    public function stripImage(): bool
+    {
+    }
+
+    public function thumbnailImage(int $columns, int $rows, bool $bestfit = false, bool $fill = false, bool $legacy = false): bool
+    {
+    }
+
+    public function setImageFormat(string $format): bool
+    {
+    }
+
+    public function setImageCompressionQuality(int $quality): bool
+    {
+    }
+
+    public function getImagesBlob(): string
+    {
+    }
+
+    public function getImageBlob(): string
+    {
+    }
+
+    public function clear(): bool
+    {
+    }
+
+    public function destroy(): bool
+    {
+    }
+}

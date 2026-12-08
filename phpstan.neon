@@ -2,8 +2,30 @@ includes:
     - packages/core/phpstan.neon
 
 parameters:
+    stubFiles:
+        - packages/image-imagick/stubs/imagick.stub
     paths:
+        - packages/broadcast/src
+        - packages/clamav/src
         - packages/core/src
-        - packages/roadrunner/src
-        - packages/opentelemetry/src
+        - packages/features/src
+        - packages/http-client/src
+        - packages/i18n/src
         - packages/image/src
+        - packages/image-imagick/src
+        - packages/inertia/src
+        - packages/inspector/src
+        - packages/lock/src
+        - packages/mailer-transports/src
+        - packages/notifications/src
+        - packages/oauth/src
+        - packages/opentelemetry/src
+        - packages/queue-amqp/src
+        - packages/queue-database/src
+        - packages/queue-sqs/src
+        - packages/roadrunner/src
+        - packages/search/src
+        - packages/serializer/src
+        - packages/tinker/src
+        - packages/webhooks/src
+        - packages/workflow/src

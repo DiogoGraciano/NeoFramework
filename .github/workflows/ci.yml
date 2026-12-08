@@ -42,9 +42,28 @@ jobs:
               ],
               "require": {
                   "neoframework/core": "^2.0@dev",
+                  "neoframework/broadcast": "^2.0@dev",
+                  "neoframework/clamav": "^2.0@dev",
+                  "neoframework/features": "^2.0@dev",
+                  "neoframework/http-client": "^2.0@dev",
+                  "neoframework/i18n": "^2.0@dev",
                   "neoframework/image-gd": "^2.0@dev",
+                  "neoframework/inertia": "^2.0@dev",
+                  "neoframework/inspector": "^2.0@dev",
+                  "neoframework/lock": "^2.0@dev",
+                  "neoframework/mailer-transports": "^2.0@dev",
+                  "neoframework/notifications": "^2.0@dev",
+                  "neoframework/oauth": "^2.0@dev",
                   "neoframework/opentelemetry": "^2.0@dev",
-                  "neoframework/roadrunner": "^2.0@dev"
+                  "neoframework/queue-amqp": "^2.0@dev",
+                  "neoframework/queue-database": "^2.0@dev",
+                  "neoframework/queue-sqs": "^2.0@dev",
+                  "neoframework/roadrunner": "^2.0@dev",
+                  "neoframework/search": "^2.0@dev",
+                  "neoframework/serializer": "^2.0@dev",
+                  "neoframework/tinker": "^2.0@dev",
+                  "neoframework/webhooks": "^2.0@dev",
+                  "neoframework/workflow": "^2.0@dev"
               }
           }
           EOF
@@ -55,9 +74,28 @@ jobs:
               foreach ([
                   "neoframework/core",
                   "neoframework/orm",
+                  "neoframework/broadcast",
+                  "neoframework/clamav",
+                  "neoframework/features",
+                  "neoframework/http-client",
+                  "neoframework/i18n",
                   "neoframework/image-gd",
+                  "neoframework/inertia",
+                  "neoframework/inspector",
+                  "neoframework/lock",
+                  "neoframework/mailer-transports",
+                  "neoframework/notifications",
+                  "neoframework/oauth",
                   "neoframework/opentelemetry",
+                  "neoframework/queue-amqp",
+                  "neoframework/queue-database",
+                  "neoframework/queue-sqs",
                   "neoframework/roadrunner",
+                  "neoframework/search",
+                  "neoframework/serializer",
+                  "neoframework/tinker",
+                  "neoframework/webhooks",
+                  "neoframework/workflow",
                   "open-telemetry/api",
                   "spiral/roadrunner-http",
                   "nyholm/psr7",
@@ -69,6 +107,35 @@ jobs:
               }
           ' "$TMP_MODULAR"
           rm -rf "$TMP_MODULAR"
+
+          # 1b. Resolução de neoframework/image-imagick (ext-imagick opcional no ambiente CI)
+          TMP_IMAGICK=$(mktemp -d)
+          cat > "$TMP_IMAGICK/composer.json" <<EOF
+          {
+              "name": "neoframework/ci-imagick-check",
+              "minimum-stability": "dev",
+              "prefer-stable": true,
+              "repositories": [
+                  { "type": "path", "url": "${REPO_ROOT}/packages/*", "options": { "symlink": false } }
+              ],
+              "require": {
+                  "neoframework/core": "^2.0@dev",
+                  "neoframework/image-imagick": "^2.0@dev"
+              }
+          }
+          EOF
+          composer --working-dir="$TMP_IMAGICK" update --no-install --no-interaction --no-progress --ignore-platform-req=ext-imagick
+          php -r '
+              $lock = json_decode(file_get_contents($argv[1] . "/composer.lock"), true, 512, JSON_THROW_ON_ERROR);
+              $names = array_column($lock["packages"] ?? [], "name");
+              foreach (["neoframework/core", "neoframework/image-imagick"] as $expected) {
+                  if (!in_array($expected, $names, true)) {
+                      fwrite(STDERR, "Pacote esperado ausente no lock image-imagick: {$expected}\n");
+                      exit(1);
+                  }
+              }
+          ' "$TMP_IMAGICK"
+          rm -rf "$TMP_IMAGICK"
 
           # 2. Consumo via pacote guarda-chuva (neoframework/neoframework) + opcionais
           TMP_META=$(mktemp -d)
@@ -196,6 +263,12 @@ jobs:
       - name: Suíte Core + adapters em ordem aleatória
         working-directory: packages/core
         run: ../../vendor/bin/phpunit --exclude-group runtime --order-by=random --random-order-seed=${{ github.run_id }}
+
+      - name: Suíte dos pacotes opcionais
+        run: composer test:packages
+
+      - name: Suíte dos pacotes opcionais em ordem aleatória
+        run: vendor/bin/phpunit --configuration phpunit-packages.xml --order-by=random --random-order-seed=${{ github.run_id }}
 
       - name: Teste de mutação
         if: matrix.php == '8.4' && matrix.dependencies == 'highest'

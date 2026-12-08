@@ -170,6 +170,10 @@ $app->add(new ConfigValidate);
 $app->add(new ListConfig);
 $app->add(new CacheClear);
 
+if (class_exists(\NeoFramework\Tinker\TinkerCommand::class)) {
+    $app->add(new \NeoFramework\Tinker\TinkerCommand(), 'ti');
+}
+
 $folder = ProjectRoot::path() . 'App' . DIRECTORY_SEPARATOR . 'Commands';
 if (is_dir($folder)) {
     $baseLen = strlen(rtrim($folder, '/\\')) + 1;

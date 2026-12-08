@@ -1,0 +1,62 @@
+{
+    "name": "neoframework/search",
+    "description": "Motor de busca full-text e indexação multi-driver (Meilisearch, Typesense, Elasticsearch/OpenSearch, PostgreSQL FTS e InMemory) com suporte a filas para o NeoFramework Core",
+    "type": "library",
+    "keywords": [
+        "search",
+        "full-text",
+        "meilisearch",
+        "typesense",
+        "elasticsearch",
+        "opensearch",
+        "postgres",
+        "fts",
+        "neoframework"
+    ],
+    "homepage": "https://github.com/DiogoGraciano/NeoFramework",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Diogo Graciano",
+            "email": "138625607+DiogoGraciano@users.noreply.github.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/DiogoGraciano/NeoFramework/issues",
+        "source": "https://github.com/DiogoGraciano/NeoFramework"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "guzzlehttp/guzzle": "^7.15.2",
+        "guzzlehttp/psr7": "^2.7",
+        "neoframework/core": "^2.0",
+        "psr/http-client": "^1.0",
+        "psr/http-message": "^2.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5.8"
+    },
+    "suggest": {
+        "ext-pdo": "Necessário para busca full-text em banco relacional com PostgresFullTextEngine (PostgreSQL e fallback SQLite)"
+    },
+    "autoload": {
+        "psr-4": {
+            "NeoFramework\\Search\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "NeoFramework\\Search\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

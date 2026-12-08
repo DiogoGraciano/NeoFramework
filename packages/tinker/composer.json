@@ -1,0 +1,56 @@
+{
+    "name": "neoframework/tinker",
+    "description": "Console interativo (REPL) para o NeoFramework Core, com suporte opcional a PsySH, fallback PHP nativo e aliases automáticos de classes",
+    "type": "library",
+    "keywords": [
+        "tinker",
+        "repl",
+        "cli",
+        "console",
+        "psysh",
+        "neoframework"
+    ],
+    "homepage": "https://github.com/DiogoGraciano/NeoFramework",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Diogo Graciano",
+            "email": "138625607+DiogoGraciano@users.noreply.github.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/DiogoGraciano/NeoFramework/issues",
+        "source": "https://github.com/DiogoGraciano/NeoFramework"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "adhocore/cli": "^1.9",
+        "neoframework/core": "^2.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5.8"
+    },
+    "suggest": {
+        "psy/psysh": "Shell REPL avançado com autocomplete, histórico e dump colorido (opcional; usa REPL PHP nativo como fallback)"
+    },
+    "autoload": {
+        "psr-4": {
+            "NeoFramework\\Tinker\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "NeoFramework\\Tinker\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

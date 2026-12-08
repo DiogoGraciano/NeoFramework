@@ -1,0 +1,58 @@
+{
+    "name": "neoframework/inspector",
+    "description": "Inspeção de requisições, queries, cache, jobs, exceções, métricas agregadas e dashboard protegido para o NeoFramework Core",
+    "type": "library",
+    "keywords": [
+        "inspector",
+        "observability",
+        "metrics",
+        "profiler",
+        "diagnostics",
+        "neoframework"
+    ],
+    "homepage": "https://github.com/DiogoGraciano/NeoFramework",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Diogo Graciano",
+            "email": "138625607+DiogoGraciano@users.noreply.github.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/DiogoGraciano/NeoFramework/issues",
+        "source": "https://github.com/DiogoGraciano/NeoFramework"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "neoframework/core": "^2.0",
+        "psr/http-message": "^2.0",
+        "psr/http-server-handler": "^1.0",
+        "psr/http-server-middleware": "^1.0"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^12.5.8"
+    },
+    "suggest": {
+        "ext-pdo": "Necessário para persistir entradas de inspeção em banco relacional com PdoEntryStore (PostgreSQL, MySQL e SQLite)"
+    },
+    "autoload": {
+        "psr-4": {
+            "NeoFramework\\Inspector\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "NeoFramework\\Inspector\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
