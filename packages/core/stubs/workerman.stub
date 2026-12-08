@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Workerman\Connection {
+    class TcpConnection
+    {
+        public function getRemoteIp(): string
+        {
+            return '';
+        }
+
+        public function send(mixed $sendBuffer, bool $raw = false): ?bool
+        {
+            return true;
+        }
+
+        public function close(mixed $data = null, bool $raw = false): void
+        {
+        }
+    }
+}
+
+namespace Workerman\Protocols {
+    class Http
+    {
+        public static function requestClass(?string $className = null): string
+        {
+            return '';
+        }
+    }
+}
+
+namespace Workerman\Protocols\Http {
+    use Stringable;
+    use Workerman\Connection\TcpConnection;
+
+    class Request implements Stringable
+    {
+        public ?TcpConnection $connection = null;
+
+        protected string $buffer;
+
+        /** @var array<string,mixed> */
+        protected array $data = [];
+
+        public function __construct(string $buffer)
+        {
+            $this->buffer = $buffer;
+        }
+
+        public function method(): string
+        {
+            return 'GET';
+        }
+
+        public function uri(): string
+        {
+            return '/';
+        }
+
+        public function path(): string
+        {
+            return '/';
+        }
+
+        public function queryString(): string
+        {
+            return '';
+        }
+
+        public function protocolVersion(): string
+        {
+            return '1.1';
+        }
+
+        public function host(bool $withoutPort = false): string
+        {
+            return '';
+        }
+
+        public function rawHead(): string
+        {
+            return '';
+        }
+
+        public function rawBody(): string
+        {
+            return '';
+        }
+
+        public function header(?string $name = null, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function cookie(?string $name = null, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function get(?string $name = null, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function post(?string $name = null, mixed $default = null): mixed
+        {
+            return $default;
+        }
+
+        public function file(?string $name = null): mixed
+        {
+            return [];
+        }
+
+        public function __toString(): string
+        {
+            return $this->buffer;
+        }
+    }
+}

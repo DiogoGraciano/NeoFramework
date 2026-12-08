@@ -67,6 +67,21 @@ final class SwooleControllerFixture extends Controller
     {
         throw new \RuntimeException('swoole boom');
     }
+
+    #[Route('/sw/regenerate', ['POST'], false)]
+    public function regenerateAction(): Response
+    {
+        $oldId = Session::getId();
+        Session::set('role', 'admin');
+        Session::regenerateId(true);
+
+        return $this->json([
+            'oldId' => $oldId,
+            'newId' => Session::getId(),
+            'role' => Session::get('role'),
+            'csrf' => Session::getCsrfToken(),
+        ]);
+    }
 }
 
 final class SwooleRequestStub
@@ -285,5 +300,97 @@ final class NeoFrameworkSwooleWorkerTest extends TestCase
 
         $this->expectException(\InvalidArgumentException::class);
         $req->withHeader("Bad\r\nHeader", 'val');
+    }
+
+    public function testCoroutineSessionStoreIsolatesClientsWithoutTouchingNativeSession(): void
+    {
+        $store = new \NeoFramework\Core\Session\InMemorySessionStore();
+        $worker = new SwooleWorker($this->application(), sessionStore: $store);
+
+        // Cliente 1 inicia sessão e define cookie próprio sem tocar em $_SESSION / session_start()
+        $res1 = new SwooleResponseStub();
+        $worker->handleNative(
+            new SwooleRequestStub(server: ['request_method' => 'GET', 'request_uri' => '/sw/session-and-cookie', 'remote_addr' => '127.0.0.1']),
+            $res1,
+        );
+        self::assertSame(200, $res1->statusCode);
+        self::assertSame('{"count":1}', $res1->body);
+        self::assertSame(PHP_SESSION_NONE, session_status());
+        self::assertIsArray($res1->headers['Set-Cookie']);
+        self::assertCount(2, $res1->headers['Set-Cookie']);
+        preg_match('/^[^=]+=([^;]+)/', $res1->headers['Set-Cookie'][1], $m1);
+        $sid1 = $m1[1];
+
+        // Cliente 2 (sem cookie) recebe outra sessão totalmente isolada
+        $res2 = new SwooleResponseStub();
+        $worker->handleNative(
+            new SwooleRequestStub(server: ['request_method' => 'GET', 'request_uri' => '/sw/session-and-cookie', 'remote_addr' => '127.0.0.1']),
+            $res2,
+        );
+        self::assertSame('{"count":1}', $res2->body);
+        self::assertIsArray($res2->headers['Set-Cookie']);
+        preg_match('/^[^=]+=([^;]+)/', $res2->headers['Set-Cookie'][1], $m2);
+        $sid2 = $m2[1];
+        self::assertNotSame($sid1, $sid2);
+
+        // Cliente 1 continua na sua sessão (count=2)
+        $res1b = new SwooleResponseStub();
+        $worker->handleNative(
+            new SwooleRequestStub(
+                server: ['request_method' => 'GET', 'request_uri' => '/sw/session-and-cookie', 'remote_addr' => '127.0.0.1'],
+                cookie: [session_name() => $sid1],
+            ),
+            $res1b,
+        );
+        self::assertSame('{"count":2}', $res1b->body);
+
+        // Regeneração de ID descarta o antigo no store e emite novo Set-Cookie
+        $resRegen = new SwooleResponseStub();
+        $worker->handleNative(
+            new SwooleRequestStub(
+                server: ['request_method' => 'POST', 'request_uri' => '/sw/regenerate', 'remote_addr' => '127.0.0.1'],
+                cookie: [session_name() => $sid1],
+            ),
+            $resRegen,
+        );
+        $regenData = json_decode($resRegen->body, true);
+        self::assertSame($sid1, $regenData['oldId']);
+        self::assertNotSame($sid1, $regenData['newId']);
+        self::assertSame('admin', $regenData['role']);
+        self::assertNotEmpty($regenData['csrf']);
+        self::assertNull($store->read($sid1));
+        self::assertNotNull($store->read($regenData['newId']));
+
+        // Logout remove sessão do store e expira cookie
+        $resOut = new SwooleResponseStub();
+        $worker->handleNative(
+            new SwooleRequestStub(
+                server: ['request_method' => 'POST', 'request_uri' => '/sw/logout', 'remote_addr' => '127.0.0.1'],
+                cookie: [session_name() => $regenData['newId']],
+            ),
+            $resOut,
+        );
+        self::assertSame(204, $resOut->statusCode);
+        self::assertNull($store->read($regenData['newId']));
+        self::assertStringContainsString('Max-Age=0', (string) ($resOut->headers['Set-Cookie'] ?? ''));
+        self::assertSame(PHP_SESSION_NONE, session_status());
+    }
+
+    public function testFileSessionStorePersistsAndDestroysAtomically(): void
+    {
+        $dir = sys_get_temp_dir() . '/neof-file-sess-' . bin2hex(random_bytes(4));
+        $store = new \NeoFramework\Core\Session\FileSessionStore($dir);
+        $sid = bin2hex(random_bytes(16));
+
+        try {
+            self::assertNull($store->read($sid));
+            $store->write($sid, ['neof_user' => 42], 60);
+            self::assertSame(['neof_user' => 42], $store->read($sid));
+
+            $store->destroy($sid);
+            self::assertNull($store->read($sid));
+        } finally {
+            @rmdir($dir);
+        }
     }
 }

@@ -8,16 +8,19 @@ use NeoFramework\Core\Auth\IdentityInterface;
 use NeoFramework\Core\Config\AppConfig;
 use NeoFramework\Core\Config\ConfigRepositoryInterface;
 use NeoFramework\Core\Config\CorsConfig;
+use NeoFramework\Core\Config\HttpConfig;
 use NeoFramework\Core\Config\SecurityHeadersConfig;
 use NeoFramework\Core\Debug\DebugCollector;
-use NeoFramework\Core\Events\Events;
 use NeoFramework\Core\Events\RequestReceived;
 use NeoFramework\Core\Events\ResponseCreated;
+use NeoFramework\Core\Http\ActionHandler;
+use NeoFramework\Core\Http\CompiledStaticRoute;
 use NeoFramework\Core\Http\MiddlewareResolver;
 use NeoFramework\Core\Http\MiddlewareStage;
 use NeoFramework\Core\Http\RequestAttributes;
 use NeoFramework\Core\Http\RequestScope;
 use NeoFramework\Core\Http\RequestScopeContext;
+use NeoFramework\Core\Http\ResponseNormalizer;
 use NeoFramework\Core\Http\RoutingHandler;
 use NeoFramework\Core\Http\StringStream;
 use NeoFramework\Core\Middleware\Cors;
@@ -28,6 +31,8 @@ use NeoFramework\Core\Observability\NullTracer;
 use NeoFramework\Core\Observability\TracerInterface;
 use NeoFramework\Core\Routing\Matcher;
 use NeoFramework\Core\Routing\RouteDefinition;
+use NeoFramework\Core\Runtime\FastServerRequestInterface;
+use NeoFramework\Core\Session\ScopedSessionState;
 use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -36,15 +41,28 @@ use Psr\Http\Server\RequestHandlerInterface;
 
 final class HttpKernel
 {
+    private const SAFE_METHODS = ['GET' => true, 'HEAD' => true, 'OPTIONS' => true, 'TRACE' => true];
+
     private readonly MiddlewareResolver $resolver;
     private readonly RoutingHandler $routingHandler;
     private ?RequestHandlerInterface $entryHandler = null;
+    private bool $pipelineInitialized = false;
+    private bool $directRouting = false;
+    private ?ErrorHandler $directErrorHandler = null;
     private readonly EventDispatcherInterface $baseDispatcher;
+    private readonly bool $baseIsCoreDispatcher;
+    private readonly bool $isCoreContainer;
     private readonly ?TracerInterface $baseTracer;
+    private ?ConfigRepositoryInterface $cachedConfigRepo = null;
+    private bool $cachedHasTrustedProxies = false;
+    private bool $cachedHasTrustedHosts = false;
+    private bool $cachedEmitRequestId = true;
+    private bool $staticFastPathEligible = false;
+    /** @var array<string,array<string,CompiledStaticRoute|false>> */
+    private array $staticPlanCache = [];
 
-    private static string $entropyBuffer = '';
-    private static int $entropyOffset = 0;
-    private static int $entropyPid = 0;
+    private static string $hexBuffer = '';
+    private static int $hexOffset = 0;
 
     public function __construct(
         private readonly ContainerInterface $container,
@@ -55,23 +73,55 @@ final class HttpKernel
         $this->resolver = new MiddlewareResolver($container);
         $this->routingHandler = new RoutingHandler($matcher, $container, $this->resolver);
         $this->baseDispatcher = \NeoFramework\Core\Events\DispatcherFactory::fromContainer($container);
+        $this->baseIsCoreDispatcher = $this->baseDispatcher instanceof \NeoFramework\Core\Events\EventDispatcher;
+        $this->isCoreContainer = $container instanceof Container;
         $tracer = $this->resolveTracer();
         $this->baseTracer = $tracer instanceof NullTracer ? null : $tracer;
     }
 
-    private function entryHandler(): RequestHandlerInterface
+    /**
+     * Descarta o buffer de entropia (deve ser chamado após fork em workers persistentes).
+     */
+    public static function resetEntropy(): void
     {
-        if ($this->entryHandler !== null) {
-            return $this->entryHandler;
+        self::$hexBuffer = '';
+        self::$hexOffset = 0;
+    }
+
+    private function initPipeline(): void
+    {
+        $this->pipelineInitialized = true;
+        $count = count($this->middleware);
+        if ($count === 0) {
+            $this->directRouting = true;
+            $this->directErrorHandler = null;
+            $this->entryHandler = $this->routingHandler;
+
+            return;
+        }
+
+        if ($count === 1) {
+            $resolved = $this->resolver->resolve($this->middleware[0]);
+            if ($resolved instanceof ErrorHandler) {
+                $this->directRouting = true;
+                $this->directErrorHandler = $resolved;
+                $this->entryHandler = new MiddlewareStage($resolved, $this->routingHandler);
+
+                return;
+            }
+            $this->entryHandler = new MiddlewareStage($resolved, $this->routingHandler);
+
+            return;
         }
 
         $handler = $this->routingHandler;
-        for ($i = count($this->middleware) - 1; $i >= 0; $i--) {
+        for ($i = $count - 1; $i >= 0; $i--) {
             $handler = new MiddlewareStage($this->resolver->resolve($this->middleware[$i]), $handler);
         }
 
-        return $this->entryHandler = $handler;
+        $this->entryHandler = $handler;
     }
+
     public static function create(?ContainerInterface $container = null): self
     {
         $container ??= new Container();
@@ -93,6 +143,25 @@ final class HttpKernel
         if (is_file($configured)) $middleware = [...$middleware, ...(array) include $configured];
         return new self($container, new Matcher(RouteCache::get()), $middleware, $debug);
     }
+
+    private function syncHttpConfig(): void
+    {
+        $repo = Config::repository();
+        if ($this->cachedConfigRepo !== $repo) {
+            $http = HttpConfig::from($repo);
+            $this->cachedHasTrustedProxies = $http->trustedProxies !== [];
+            $this->cachedHasTrustedHosts = $http->trustedHosts !== [];
+            $this->cachedEmitRequestId = $http->requestId;
+            $this->cachedConfigRepo = $repo;
+            $this->staticFastPathEligible = $this->directRouting
+                && !$this->collectsDebugProfiles
+                && $this->baseTracer === null
+                && !$this->cachedHasTrustedHosts
+                && !$this->matcher->hasStaticHost()
+                && $this->baseIsCoreDispatcher;
+        }
+    }
+
     /**
      * ID da requisição.
      *
@@ -102,23 +171,45 @@ final class HttpKernel
      */
     private function requestId(ServerRequestInterface $request): string
     {
-        $forwarded = $request->getHeaderLine('X-Request-Id');
-
-        if ($forwarded !== '' && Url::isFromTrustedProxy() && preg_match('/^[A-Za-z0-9._-]{1,128}$/', $forwarded) === 1) {
-            return $forwarded;
+        if ($this->cachedHasTrustedProxies && Url::isFromTrustedProxy()) {
+            $forwarded = $request->getHeaderLine('X-Request-Id');
+            if ($forwarded !== '' && preg_match('/^[A-Za-z0-9._-]{1,128}$/', $forwarded) === 1) {
+                return $forwarded;
+            }
         }
 
-        $pid = getmypid() ?: 0;
-        if (self::$entropyPid !== $pid || self::$entropyOffset + 16 > strlen(self::$entropyBuffer)) {
-            self::$entropyBuffer = random_bytes(4096);
-            self::$entropyOffset = 0;
-            self::$entropyPid = $pid;
+        return self::nextHexId();
+    }
+
+    /**
+     * Resolve o ID de requisição sob demanda (quando `http.request_id` está desabilitado,
+     * mas logs, error handlers ou middlewares consultam `neoframework.request_id`).
+     *
+     * @internal
+     */
+    public static function resolveLazyRequestId(?ServerRequestInterface $request): string
+    {
+        if ($request !== null && Url::isFromTrustedProxy()) {
+            $forwarded = $request->getHeaderLine('X-Request-Id');
+            if ($forwarded !== '' && preg_match('/^[A-Za-z0-9._-]{1,128}$/', $forwarded) === 1) {
+                return $forwarded;
+            }
         }
 
-        $bytes = substr(self::$entropyBuffer, self::$entropyOffset, 16);
-        self::$entropyOffset += 16;
+        return self::nextHexId();
+    }
 
-        return bin2hex($bytes);
+    private static function nextHexId(): string
+    {
+        if (self::$hexOffset + 32 > strlen(self::$hexBuffer)) {
+            self::$hexBuffer = bin2hex(random_bytes(4096));
+            self::$hexOffset = 0;
+        }
+
+        $id = substr(self::$hexBuffer, self::$hexOffset, 32);
+        self::$hexOffset += 32;
+
+        return $id;
     }
 
     private function dispatcher(): EventDispatcherInterface
@@ -165,28 +256,143 @@ final class HttpKernel
             memory_reset_peak_usage();
         }
 
-        $requestId = $this->requestId($request);
-        $dispatcher = $this->dispatcher();
-        $scopeValues = [
-            'neoframework.request_id' => $requestId,
-            'neoframework.log_context' => ['requestId' => $requestId],
-            Events::KEY => $dispatcher,
-        ];
-        // A sessão PHP só é hidratada no escopo quando já está ativa ou foi
-        // injetada (ex.: TestClient); fora disso o runtime abre sob demanda.
-        $seededSession = $request->getAttribute(RequestAttributes::SESSION);
-        if (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION)) {
-            $scopeValues['neoframework.session'] = $_SESSION;
-        } elseif (is_array($seededSession)) {
-            $scopeValues['neoframework.session'] = $seededSession;
+        if (!$this->pipelineInitialized) {
+            $this->initPipeline();
+        }
+        $this->syncHttpConfig();
+
+        if (
+            $this->staticFastPathEligible
+            && $request instanceof FastServerRequestInterface
+            && !$request->hasCustomAttributes()
+            && $this->baseDispatcher instanceof \NeoFramework\Core\Events\EventDispatcher
+            && $this->baseDispatcher->isEmpty()
+            && session_status() !== PHP_SESSION_ACTIVE
+        ) {
+            $method = $request->getMethod();
+            $path = $request->rawPath();
+            $plan = $this->staticPlanCache[$method][$path] ?? null;
+            if ($plan instanceof CompiledStaticRoute) {
+                if ($this->isCoreContainer ? $plan->containerGeneration !== Container::generation() : $plan->diContainer !== $this->container) {
+                    $this->staticPlanCache = [];
+                    $plan = $this->resolveStaticPlan($method, $path);
+                }
+            } elseif ($plan === null) {
+                $plan = $this->resolveStaticPlan($method, $path);
+            } else {
+                $plan = null;
+            }
+
+            if ($plan !== null) {
+                $emitRequestId = $this->cachedEmitRequestId;
+                $requestId = $emitRequestId ? $this->requestId($request) : null;
+                $useLazyScope = !RequestScopeContext::isCoroutineAware();
+                if ($useLazyScope) {
+                    $request = $request->attachLazyKernelAndRoute($plan->route);
+                    RequestScopeContext::enterLazy($request, $plan->route, $this->baseDispatcher, $requestId);
+                    $scope = null;
+                } else {
+                    $scope = RequestScope::forKernel($this->baseDispatcher, false, $requestId, $requestId === null);
+                    RequestScopeContext::enter($scope);
+                    $request = $request->attachKernelAndRoute(
+                        RequestAttributes::SCOPE,
+                        $scope,
+                        RequestAttributes::ROUTE,
+                        $plan->route,
+                        RequestAttributes::ROUTE_VARIABLES,
+                        [],
+                    );
+                    $scope->request = $request;
+                    $scope->route = $plan->route;
+                    $scope->routeVariables = [];
+                }
+
+                $controller = $useLazyScope ? $plan->controller : clone $plan->controller;
+                $defaultResponse = $controller->getResponse();
+                $controller->setRequest($request);
+
+                try {
+                    try {
+                        $result = $useLazyScope
+                            ? ($plan->invoker)()
+                            : $controller->{$plan->route->action}();
+                        $response = $result instanceof ResponseInterface
+                            ? $result
+                            : ResponseNormalizer::normalize($result, $controller);
+                    } catch (\Throwable $error) {
+                        if ($this->directErrorHandler !== null) {
+                            $response = $this->directErrorHandler->handleException($request, $error);
+                        } else {
+                            throw $error;
+                        }
+                    }
+
+                    if ($emitRequestId && $requestId !== null) {
+                        $response = $response instanceof Response
+                            ? $response->withTrustedHeader('X-Request-Id', 'x-request-id', $requestId)
+                            : $response->withHeader('X-Request-Id', $requestId);
+                    }
+                    if ($method !== 'GET' && strtoupper($method) === 'HEAD') {
+                        $response = $response->withBody(new StringStream(''));
+                    }
+
+                    return $response;
+                } finally {
+                    if ($useLazyScope) {
+                        $controller->setRequest($plan->emptyRequest);
+                        if ($controller->getResponse() !== $defaultResponse || !$defaultResponse->isEmptyDefault()) {
+                            $controller->setResponse(new Response());
+                        }
+                        $materialized = RequestScopeContext::leaveLazy();
+                        if ($materialized !== null) {
+                            if (session_status() === PHP_SESSION_ACTIVE && $materialized->has('neoframework.session')) {
+                                $_SESSION = $materialized->get('neoframework.session', []);
+                            }
+                            $materialized->reset();
+                        }
+                    } elseif ($scope !== null) {
+                        if (session_status() === PHP_SESSION_ACTIVE && $scope->has('neoframework.session')) {
+                            $_SESSION = $scope->get('neoframework.session', []);
+                        }
+                        $scope->reset();
+                        RequestScopeContext::leave($scope);
+                    }
+                }
+            }
         }
 
-        $scope = new RequestScope($scopeValues);
-        RequestScopeContext::enter($scope);
-        $request = $request->withAttribute(RequestAttributes::SCOPE, $scope);
-        $scope->set(ServerRequestInterface::class, $request);
-
+        $dispatcher = $this->collectsDebugProfiles ? $this->dispatcher() : $this->baseDispatcher;
         $hasListeners = !($dispatcher instanceof \NeoFramework\Core\Events\EventDispatcher && $dispatcher->isEmpty());
+        $emitRequestId = $this->cachedEmitRequestId;
+        $needsEagerId = $emitRequestId || $hasListeners || $this->baseTracer !== null;
+
+        if ($needsEagerId) {
+            $requestId = $this->requestId($request);
+            $scope = RequestScope::forKernel($dispatcher, $hasListeners, $requestId);
+        } else {
+            $requestId = null;
+            $scope = RequestScope::forKernel($dispatcher, false, null, true);
+        }
+
+        $scopedSessionState = $request->getAttribute(RequestAttributes::SESSION_STATE);
+        if ($scopedSessionState instanceof ScopedSessionState) {
+            $scope->set(ScopedSessionState::SCOPE_KEY, $scopedSessionState);
+        } elseif (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION)) {
+            $scope->set('neoframework.session', $_SESSION);
+        } else {
+            $seededSession = $request->getAttribute(RequestAttributes::SESSION);
+            if (is_array($seededSession)) {
+                $scope->set('neoframework.session', $seededSession);
+            }
+        }
+
+        RequestScopeContext::enter($scope);
+        $keepUnshared = $this->directRouting && !$hasListeners && $this->baseTracer === null;
+        $request = $request instanceof FastServerRequestInterface
+            ? $request->attachInitialAttribute(RequestAttributes::SCOPE, $scope, $keepUnshared)
+            : $request->withAttribute(RequestAttributes::SCOPE, $scope);
+        $scope->request = $request;
+
         $seededIdentity = $request->getAttribute(RequestAttributes::AUTH_IDENTITY);
         if ($seededIdentity instanceof IdentityInterface) {
             AuthContext::set($seededIdentity, (string) $request->getAttribute(RequestAttributes::AUTH_GUARD, 'session'));
@@ -200,20 +406,34 @@ final class HttpKernel
 
         try {
             if ($hasListeners) {
-                $dispatcher->dispatch(new RequestReceived($request, $requestId));
+                $dispatcher->dispatch(new RequestReceived($request, (string) $requestId));
             }
-            $response = ($this->entryHandler ?? $this->entryHandler())->handle($request);
-            // O ID acompanha a resposta: sem isso não há como ligar o que o
-            // usuário viu ao que ficou no log.
-            $response = $response instanceof Response
-                ? $response->withTrustedHeader('X-Request-Id', 'x-request-id', $requestId)
-                : $response->withHeader('X-Request-Id', $requestId);
+            if ($this->directRouting) {
+                if ($this->directErrorHandler !== null) {
+                    try {
+                        $response = $this->routingHandler->handle($request);
+                    } catch (\Throwable $error) {
+                        $response = $this->directErrorHandler->handleException($request, $error);
+                    }
+                } else {
+                    $response = $this->routingHandler->handle($request);
+                }
+            } else {
+                $response = $this->entryHandler->handle($request);
+            }
+            // O ID acompanha a resposta quando habilitado (padrão true): permite
+            // ligar o que o cliente viu ao que ficou registrado nos logs.
+            if ($emitRequestId && $requestId !== null) {
+                $response = $response instanceof Response
+                    ? $response->withTrustedHeader('X-Request-Id', 'x-request-id', $requestId)
+                    : $response->withHeader('X-Request-Id', $requestId);
+            }
             $method = $request->getMethod();
             if ($method !== 'GET' && strtoupper($method) === 'HEAD') {
                 $response = $response->withBody(new StringStream(''));
             }
             if ($span !== null) {
-                $route = $scope->get(RequestAttributes::ROUTE);
+                $route = $scope->route;
                 if ($route instanceof RouteDefinition) {
                     $span->setAttribute('http.route', $route->path);
                 }
@@ -228,12 +448,52 @@ final class HttpKernel
             throw $error;
         } finally {
             $span?->end();
-            if (session_status() === PHP_SESSION_ACTIVE && $scope->has('neoframework.session')) {
+            if ($scopedSessionState instanceof ScopedSessionState) {
+                $scopedSessionState->commitFromScope($scope);
+            } elseif (session_status() === PHP_SESSION_ACTIVE && $scope->has('neoframework.session')) {
                 $session = $scope->get('neoframework.session', []);
                 $_SESSION = $session;
             }
             $scope->reset();
             RequestScopeContext::leave($scope);
         }
+    }
+
+    private function resolveStaticPlan(string $method, string $path): ?CompiledStaticRoute
+    {
+        if (isset($this->staticPlanCache[$method][$path])) {
+            $cached = $this->staticPlanCache[$method][$path];
+            if ($cached === false) {
+                return null;
+            }
+            $currentDi = $this->container instanceof Container ? $this->container->load() : $this->container;
+            if ($cached->diContainer === $currentDi) {
+                return $cached;
+            }
+            $this->staticPlanCache = [];
+        }
+
+        if (!$this->matcher->hasStaticEntry($method, $path)) {
+            return null;
+        }
+
+        $match = $this->matcher->match($method, $path, null);
+        if (
+            $match->status !== 'found'
+            || $match->route === null
+            || $match->variables !== []
+            || $match->route->middleware !== []
+            || $match->route->rateLimit !== null
+            || ($match->route->csrf && !isset(self::SAFE_METHODS[$method]) && !isset(self::SAFE_METHODS[strtoupper($method)]))
+        ) {
+            $this->staticPlanCache[$method][$path] = false;
+
+            return null;
+        }
+
+        $plan = ActionHandler::tryCompileStaticPlan($match->route, $this->container);
+        $this->staticPlanCache[$method][$path] = $plan ?? false;
+
+        return $plan;
     }
 }

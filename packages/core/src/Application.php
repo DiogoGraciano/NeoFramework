@@ -41,6 +41,7 @@ final class Application
     public function boot(): self
     {
         if (!$this->booted) {
+            HttpKernel::resetEntropy();
             // Ficava em Kernel::init(), que só o caminho FPM percorre: sob
             // FrankenPHP ou RoadRunner as regras de banco não eram resolvíveis
             // pelo nome, e `#[Rule('uniqueDb')]` estourava só no worker.
@@ -85,12 +86,16 @@ final class Application
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $this->boot();
+        if (!$this->booted) {
+            $this->boot();
+        }
 
         try {
             return $this->kernel->handle($request);
         } finally {
-            $this->terminate();
+            if ($this->resettables !== [] || ($this->hasOrmConnection && \Diogodg\Neoorm\Connection::isOpen())) {
+                $this->terminate();
+            }
         }
     }
 

@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace NeoFramework\Core\Runtime;
 
+use NeoFramework\Core\Http\RequestAttributes;
+use NeoFramework\Core\Http\RequestScopeContext;
 use NeoFramework\Core\Http\SimpleUri;
 use NeoFramework\Core\Http\StringStream;
+use NeoFramework\Core\Routing\RouteDefinition;
 use Psr\Http\Message\MessageInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -19,7 +22,7 @@ use Psr\Http\Message\UriInterface;
  * `GuzzleHttp\Psr7\ServerRequest`, `Uri`, streams e clones redundantes quando
  * o controller não lê body, headers, cookies ou uploads.
  */
-final class SwooleServerRequest implements ServerRequestInterface
+final class SwooleServerRequest implements FastServerRequestInterface
 {
     private string $method;
     private string $protocol;
@@ -46,6 +49,9 @@ final class SwooleServerRequest implements ServerRequestInterface
 
     /** @var array<string,mixed> */
     private array $attributes = [];
+    private ?RouteDefinition $lazyRoute = null;
+    private bool $hasLazyScope = false;
+    private bool $unshared;
 
     /**
      * @param array<string,mixed> $rawHeaders
@@ -62,9 +68,119 @@ final class SwooleServerRequest implements ServerRequestInterface
         private readonly string $target,
         private readonly string $remoteAddr = '',
         string $protocol = '1.1',
+        bool $unshared = false,
     ) {
         $this->method = $method;
         $this->protocol = $protocol !== '' ? $protocol : '1.1';
+        $this->unshared = $unshared;
+    }
+
+    public function __clone(): void
+    {
+        $this->unshared = false;
+    }
+
+    /** @internal */
+    public function rawHost(): string
+    {
+        return $this->uri !== null ? $this->uri->getHost() : $this->host;
+    }
+
+    /** @internal */
+    public function rawPath(): string
+    {
+        return $this->uri !== null ? $this->uri->getPath() : $this->path;
+    }
+
+    /** @internal */
+    public function hasCustomAttributes(): bool
+    {
+        return $this->attributes !== [];
+    }
+
+    /**
+     * Anexa o atributo de escopo antes da requisição escapar para middlewares/controllers.
+     *
+     * @internal
+     */
+    public function attachInitialAttribute(string $name, mixed $value, bool $keepUnshared = false): self
+    {
+        if ($this->unshared) {
+            $this->attributes[$name] = $value;
+            $this->unshared = $keepUnshared;
+
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->attributes[$name] = $value;
+
+        return $clone;
+    }
+
+    /**
+     * Anexa `ROUTE` e `ROUTE_VARIABLES` antes da requisição chegar a middlewares de rota ou controller.
+     *
+     * @param array<string,string> $variables
+     * @internal
+     */
+    public function attachRouteAttributes(string $routeKey, mixed $route, string $varsKey, array $variables): self
+    {
+        if ($this->unshared) {
+            $this->attributes[$routeKey] = $route;
+            $this->attributes[$varsKey] = $variables;
+            $this->unshared = false;
+
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->attributes[$routeKey] = $route;
+        $clone->attributes[$varsKey] = $variables;
+
+        return $clone;
+    }
+
+    public function attachKernelAndRoute(
+        string $scopeKey,
+        mixed $scope,
+        string $routeKey,
+        mixed $route,
+        string $varsKey,
+        array $variables,
+    ): self {
+        if ($this->unshared) {
+            $this->attributes[$scopeKey] = $scope;
+            $this->attributes[$routeKey] = $route;
+            $this->attributes[$varsKey] = $variables;
+            $this->unshared = false;
+
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->attributes[$scopeKey] = $scope;
+        $clone->attributes[$routeKey] = $route;
+        $clone->attributes[$varsKey] = $variables;
+
+        return $clone;
+    }
+
+    public function attachLazyKernelAndRoute(RouteDefinition $route): self
+    {
+        if ($this->unshared) {
+            $this->lazyRoute = $route;
+            $this->hasLazyScope = true;
+            $this->unshared = false;
+
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->lazyRoute = $route;
+        $clone->hasLazyScope = true;
+
+        return $clone;
     }
 
     public function getProtocolVersion(): string
@@ -364,17 +480,39 @@ final class SwooleServerRequest implements ServerRequestInterface
 
     public function getAttributes(): array
     {
+        if ($this->lazyRoute !== null || $this->hasLazyScope) {
+            $this->materializeLazyAttributes();
+        }
+
         return $this->attributes;
     }
 
     public function getAttribute(string $name, $default = null)
     {
-        return array_key_exists($name, $this->attributes) ? $this->attributes[$name] : $default;
+        if (array_key_exists($name, $this->attributes)) {
+            return $this->attributes[$name];
+        }
+        if ($this->lazyRoute !== null) {
+            if ($name === RequestAttributes::ROUTE) {
+                return $this->lazyRoute;
+            }
+            if ($name === RequestAttributes::ROUTE_VARIABLES) {
+                return [];
+            }
+        }
+        if ($this->hasLazyScope && $name === RequestAttributes::SCOPE) {
+            return RequestScopeContext::current() ?? $default;
+        }
+
+        return $default;
     }
 
     public function withAttribute(string $name, $value): ServerRequestInterface
     {
         $clone = clone $this;
+        if ($clone->lazyRoute !== null || $clone->hasLazyScope) {
+            $clone->materializeLazyAttributes();
+        }
         $clone->attributes[$name] = $value;
 
         return $clone;
@@ -388,6 +526,9 @@ final class SwooleServerRequest implements ServerRequestInterface
     public function withAttributes(array $attributes): self
     {
         $clone = clone $this;
+        if ($clone->lazyRoute !== null || $clone->hasLazyScope) {
+            $clone->materializeLazyAttributes();
+        }
         foreach ($attributes as $name => $value) {
             $clone->attributes[$name] = $value;
         }
@@ -397,14 +538,40 @@ final class SwooleServerRequest implements ServerRequestInterface
 
     public function withoutAttribute(string $name): ServerRequestInterface
     {
-        if (!array_key_exists($name, $this->attributes)) {
+        $clone = clone $this;
+        if ($clone->lazyRoute !== null || $clone->hasLazyScope) {
+            $clone->materializeLazyAttributes();
+        }
+        if (!array_key_exists($name, $clone->attributes)) {
             return $this;
         }
 
-        $clone = clone $this;
         unset($clone->attributes[$name]);
 
         return $clone;
+    }
+
+    private function materializeLazyAttributes(): void
+    {
+        if ($this->hasLazyScope) {
+            $this->hasLazyScope = false;
+            if (!array_key_exists(RequestAttributes::SCOPE, $this->attributes)) {
+                $scope = RequestScopeContext::current();
+                if ($scope !== null) {
+                    $this->attributes[RequestAttributes::SCOPE] = $scope;
+                }
+            }
+        }
+        if ($this->lazyRoute !== null) {
+            $route = $this->lazyRoute;
+            $this->lazyRoute = null;
+            if (!array_key_exists(RequestAttributes::ROUTE, $this->attributes)) {
+                $this->attributes[RequestAttributes::ROUTE] = $route;
+            }
+            if (!array_key_exists(RequestAttributes::ROUTE_VARIABLES, $this->attributes)) {
+                $this->attributes[RequestAttributes::ROUTE_VARIABLES] = [];
+            }
+        }
     }
 
     private function loadHeaders(): void

@@ -16,6 +16,8 @@
 #     silêncio.
 parameters:
     level: 8
+    scanFiles:
+        - stubs/swoole.stub
 
     paths:
         - src

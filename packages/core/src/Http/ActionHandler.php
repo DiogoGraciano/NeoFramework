@@ -31,18 +31,22 @@ use ReflectionMethod;
 final class ActionHandler implements RequestHandlerInterface
 {
     /**
-     * @var array<string,array{
+     * @var array<string,array<string,array{
      *     method: ReflectionMethod,
      *     authentication: ?Authenticated,
      *     authorizations: list<Authorize>,
      *     hasOptionalCurrentUser: bool,
+     *     hasAuth: bool,
      *     paramCount: int,
      *     paramNames: list<string>
-     * }>
+     * }>>
      */
     private static array $metaCache = [];
     /** @var \WeakMap<\DI\Container,array<string,Controller>>|null */
     private static ?\WeakMap $controllerCache = null;
+    private static ?\DI\Container $lastDiContainer = null;
+    /** @var array<string,Controller> */
+    private static array $lastControllerMap = [];
     private static ?Request $emptyRequest = null;
 
     public function __construct(
@@ -56,32 +60,95 @@ final class ActionHandler implements RequestHandlerInterface
         return self::invoke($this->route, $this->variables, $request, $this->container);
     }
 
-    /** @param array<string,string> $variables */
-    public static function invoke(RouteDefinition $route, array $variables, ServerRequestInterface $request, ContainerInterface $container): ResponseInterface
+    /**
+     * Tenta pré-compilar um plano de invocação direto para rotas estáticas sem
+     * auth, sem parâmetros e com controller autowired (sem `DI\factory`).
+     *
+     * @internal
+     */
+    public static function tryCompileStaticPlan(RouteDefinition $route, ContainerInterface $container): ?CompiledStaticRoute
     {
+        $diContainer = $container instanceof \NeoFramework\Core\Container
+            ? $container->load()
+            : ($container instanceof \DI\Container ? $container : null);
+        if ($diContainer === null) {
+            return null;
+        }
+
+        $cache = self::$controllerCache ??= new \WeakMap();
+        $containerMap = $cache[$diContainer] ?? [];
+        if (isset($containerMap[$route->controller])) {
+            $controller = $containerMap[$route->controller];
+        } else {
+            if (in_array($route->controller, $diContainer->getKnownEntryNames(), true)) {
+                return null;
+            }
+            $resolved = $diContainer->get($route->controller);
+            if (!$resolved instanceof Controller) {
+                return null;
+            }
+            $controller = $resolved;
+            $containerMap[$route->controller] = $controller;
+            $cache[$diContainer] = $containerMap;
+            self::$lastDiContainer = $diContainer;
+            self::$lastControllerMap = $containerMap;
+        }
+
+        $meta = self::$metaCache[$controller::class][$route->action] ?? self::metadata($controller::class, $route->action);
+        if ($meta['hasAuth'] || $meta['paramCount'] !== 0) {
+            return null;
+        }
+
+        /** @var callable(): mixed $callable */
+        $callable = [$controller, $route->action];
+
+        return new CompiledStaticRoute(
+            $route,
+            $controller,
+            \Closure::fromCallable($callable),
+            $diContainer,
+            \NeoFramework\Core\Container::generation(),
+            self::$emptyRequest ??= new Request(),
+        );
+    }
+
+    /** @param array<string,string> $variables */
+    public static function invoke(
+        RouteDefinition $route,
+        array $variables,
+        ServerRequestInterface $request,
+        ContainerInterface $container,
+        ?bool $hasListeners = null,
+    ): ResponseInterface {
         $diContainer = $container instanceof \NeoFramework\Core\Container
             ? $container->load()
             : ($container instanceof \DI\Container ? $container : null);
 
         if ($diContainer !== null) {
-            $cache = self::$controllerCache ??= new \WeakMap();
-            $containerMap = $cache[$diContainer] ?? [];
-            if (isset($containerMap[$route->controller])) {
-                $controller = $containerMap[$route->controller];
+            if ($diContainer === self::$lastDiContainer && isset(self::$lastControllerMap[$route->controller])) {
+                $controller = self::$lastControllerMap[$route->controller];
             } else {
-                // Checa ANTES de `get()`: o PHP-DI adiciona o entry a `resolvedEntries`
-                // após a primeira resolução, o que faria `getKnownEntryNames()` inclui-lo.
-                $isExplicit = in_array($route->controller, $diContainer->getKnownEntryNames(), true);
-                $resolved = $diContainer->get($route->controller);
-                if (!$resolved instanceof Controller) throw new \LogicException("{$route->controller} deve estender Controller.");
-                $controller = $resolved;
-                // Só cacheia controllers autowired (sem definição explícita no container),
-                // preservando fábricas customizadas (`DI\factory`) e invalidando automaticamente
-                // no `Container::reset()` porque o `WeakMap` é indexado pelo `DI\Container` real.
-                if (!$isExplicit) {
-                    $containerMap[$route->controller] = $controller;
-                    $cache[$diContainer] = $containerMap;
+                $cache = self::$controllerCache ??= new \WeakMap();
+                $containerMap = $cache[$diContainer] ?? [];
+                if (isset($containerMap[$route->controller])) {
+                    $controller = $containerMap[$route->controller];
+                } else {
+                    // Checa ANTES de `get()`: o PHP-DI adiciona o entry a `resolvedEntries`
+                    // após a primeira resolução, o que faria `getKnownEntryNames()` inclui-lo.
+                    $isExplicit = in_array($route->controller, $diContainer->getKnownEntryNames(), true);
+                    $resolved = $diContainer->get($route->controller);
+                    if (!$resolved instanceof Controller) throw new \LogicException("{$route->controller} deve estender Controller.");
+                    $controller = $resolved;
+                    // Só cacheia controllers autowired (sem definição explícita no container),
+                    // preservando fábricas customizadas (`DI\factory`) e invalidando automaticamente
+                    // no `Container::reset()` porque o `WeakMap` é indexado pelo `DI\Container` real.
+                    if (!$isExplicit) {
+                        $containerMap[$route->controller] = $controller;
+                        $cache[$diContainer] = $containerMap;
+                    }
                 }
+                self::$lastDiContainer = $diContainer;
+                self::$lastControllerMap = $containerMap;
             }
         } else {
             $resolved = $container->get($route->controller);
@@ -89,14 +156,19 @@ final class ActionHandler implements RequestHandlerInterface
             $controller = $resolved;
         }
 
+        $isolatedController = RequestScopeContext::isCoroutineAware();
+        if ($isolatedController) {
+            $controller = clone $controller;
+        }
+
         $controller->setRequest($request);
         $defaultResponse = $controller->getResponse();
 
         try {
-            $meta = self::metadata($controller::class, $route->action);
-            $authentication = $meta['authentication'];
-            $authorizations = $meta['authorizations'];
-            if ($authentication !== null || $authorizations !== [] || $meta['hasOptionalCurrentUser']) {
+            $meta = self::$metaCache[$controller::class][$route->action] ?? self::metadata($controller::class, $route->action);
+            if ($meta['hasAuth']) {
+                $authentication = $meta['authentication'];
+                $authorizations = $meta['authorizations'];
                 $identity = AuthContext::current()->identity;
                 if ($authentication !== null || $authorizations !== []) {
                     $guard = $authentication instanceof Authenticated ? $authentication->guard : 'session';
@@ -111,6 +183,7 @@ final class ActionHandler implements RequestHandlerInterface
                     self::guards($container)->authenticate($request, $request->getHeaderLine('Authorization') !== '' ? 'bearer' : 'session');
                 }
             } else {
+                $authorizations = [];
                 $identity = null;
             }
 
@@ -130,7 +203,7 @@ final class ActionHandler implements RequestHandlerInterface
                 }
             }
 
-            $hasListeners = Events::hasListeners();
+            $hasListeners ??= Events::hasListeners();
             if ($hasListeners) {
                 Events::dispatch(new ControllerInvoking($request, $route));
                 $startedAt = hrtime(true);
@@ -149,16 +222,13 @@ final class ActionHandler implements RequestHandlerInterface
                 Events::dispatch(new ControllerInvoked($request, $route, (hrtime(true) - $startedAt) / 1_000_000));
             }
 
-            return ResponseNormalizer::normalize($result, $controller);
+            return $result instanceof ResponseInterface ? $result : ResponseNormalizer::normalize($result, $controller);
         } finally {
-            $controller->setRequest(self::$emptyRequest ??= new Request());
-            if (
-                $controller->getResponse() !== $defaultResponse
-                || $defaultResponse->getContent() !== ''
-                || $defaultResponse->getHeaders() !== []
-                || $defaultResponse->getStatusCode() !== 200
-            ) {
-                $controller->setResponse(new Response());
+            if (!$isolatedController) {
+                $controller->setRequest(self::$emptyRequest ??= new Request());
+                if ($controller->getResponse() !== $defaultResponse || !$defaultResponse->isEmptyDefault()) {
+                    $controller->setResponse(new Response());
+                }
             }
         }
     }
@@ -169,15 +239,15 @@ final class ActionHandler implements RequestHandlerInterface
      *     authentication: ?Authenticated,
      *     authorizations: list<Authorize>,
      *     hasOptionalCurrentUser: bool,
+     *     hasAuth: bool,
      *     paramCount: int,
      *     paramNames: list<string>
      * }
      */
     private static function metadata(string $class, string $action): array
     {
-        $key = $class . '::' . $action;
-        if (isset(self::$metaCache[$key])) {
-            return self::$metaCache[$key];
+        if (isset(self::$metaCache[$class][$action])) {
+            return self::$metaCache[$class][$action];
         }
 
         $method = new ReflectionMethod($class, $action);
@@ -203,11 +273,12 @@ final class ActionHandler implements RequestHandlerInterface
             }
         }
 
-        return self::$metaCache[$key] = [
+        return self::$metaCache[$class][$action] = [
             'method' => $method,
             'authentication' => $authentication,
             'authorizations' => $authorizations,
             'hasOptionalCurrentUser' => $hasOptionalCurrentUser,
+            'hasAuth' => $authentication !== null || $authorizations !== [] || $hasOptionalCurrentUser,
             'paramCount' => count($paramNames),
             'paramNames' => $paramNames,
         ];

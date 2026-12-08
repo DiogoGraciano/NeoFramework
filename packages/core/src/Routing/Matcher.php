@@ -15,6 +15,18 @@ final class Matcher
         $this->hasStaticHost = ($compiled['staticHost'] ?? []) !== [];
     }
 
+    /** @internal */
+    public function hasStaticHost(): bool
+    {
+        return $this->hasStaticHost;
+    }
+
+    /** @internal */
+    public function hasStaticEntry(string $method, string $path): bool
+    {
+        return isset($this->compiled['static'][$method][$path]);
+    }
+
     public function match(string $method, string $path, ?string $host = null): MatchResult
     {
         if (!$this->hasStaticHost && isset($this->staticMatchCache[$method][$path])) {

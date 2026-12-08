@@ -132,4 +132,22 @@ final class NeoFrameworkObservabilityTest extends TestCase
         self::assertSame('file', $config->stream);
         self::assertSame('debug', $config->level);
     }
+
+    public function testRequestIdHeaderCanBeDisabledWhileScopeStillResolvesLazily(): void
+    {
+        Config::setRepository(new ConfigRepository('/tmp', ['http' => ['request_id' => false]]));
+
+        $ok = $this->client()->get('/trace')->assertOk();
+        self::assertSame('', $ok->header('X-Request-Id'));
+
+        $err = $this->client()->getJson('/fail')->assertServerError();
+        self::assertSame('', $err->header('X-Request-Id'));
+        self::assertMatchesRegularExpression('/^[0-9a-f]{32}$/', (string) $err->json('requestId'));
+    }
+
+    public function testHttpConfigRejectsNonBooleanRequestId(): void
+    {
+        $this->expectException(ConfigurationException::class);
+        \NeoFramework\Core\Config\HttpConfig::from(new ConfigRepository('/tmp', ['http' => ['request_id' => 'yes']]));
+    }
 }

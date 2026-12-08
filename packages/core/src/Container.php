@@ -69,6 +69,13 @@ class Container implements \Psr\Container\ContainerInterface
      * qualquer definição com escopo de singleton.
      */
     private static ?DIContainer $instance = null;
+    private static int $generation = 0;
+
+    /** @internal */
+    public static function generation(): int
+    {
+        return self::$generation;
+    }
 
     public function load():DIContainer
     {
@@ -215,6 +222,7 @@ class Container implements \Psr\Container\ContainerInterface
     public static function reset(): void
     {
         self::$instance = null;
+        self::$generation++;
         Config::reset();
     }
 

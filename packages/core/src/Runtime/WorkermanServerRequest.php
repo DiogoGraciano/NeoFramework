@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace NeoFramework\Core\Runtime;
 
+use NeoFramework\Core\Http\RequestAttributes;
+use NeoFramework\Core\Http\RequestScopeContext;
 use NeoFramework\Core\Http\SimpleUri;
 use NeoFramework\Core\Http\StringStream;
+use NeoFramework\Core\Routing\RouteDefinition;
 use Psr\Http\Message\MessageInterface;
 use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -19,7 +22,7 @@ use Psr\Http\Message\UriInterface;
  * headers, cookies, query params, POST, uploads e corpo quando algum middleware
  * ou controller realmente os lê.
  */
-final class WorkermanServerRequest implements ServerRequestInterface
+final class WorkermanServerRequest implements FastServerRequestInterface
 {
     private string $method;
     private string $protocol;
@@ -46,6 +49,9 @@ final class WorkermanServerRequest implements ServerRequestInterface
 
     /** @var array<string,mixed> */
     private array $attributes = [];
+    private ?RouteDefinition $lazyRoute = null;
+    private bool $hasLazyScope = false;
+    private bool $unshared;
 
     public function __construct(
         private readonly object $native,
@@ -58,9 +64,121 @@ final class WorkermanServerRequest implements ServerRequestInterface
         private readonly string $target,
         private readonly string $remoteAddr = '',
         string $protocol = '1.1',
+        private readonly bool $isNativeWorkerman = false,
+        private readonly ?object $connection = null,
+        bool $unshared = false,
     ) {
         $this->method = $method;
         $this->protocol = $protocol !== '' ? $protocol : '1.1';
+        $this->unshared = $unshared;
+    }
+
+    public function __clone(): void
+    {
+        $this->unshared = false;
+    }
+
+    /** @internal */
+    public function rawHost(): string
+    {
+        return $this->uri !== null ? $this->uri->getHost() : $this->host;
+    }
+
+    /** @internal */
+    public function rawPath(): string
+    {
+        return $this->uri !== null ? $this->uri->getPath() : $this->path;
+    }
+
+    /** @internal */
+    public function hasCustomAttributes(): bool
+    {
+        return $this->attributes !== [];
+    }
+
+    /**
+     * Anexa o atributo de escopo antes da requisição escapar para middlewares/controllers.
+     *
+     * @internal
+     */
+    public function attachInitialAttribute(string $name, mixed $value, bool $keepUnshared = false): self
+    {
+        if ($this->unshared) {
+            $this->attributes[$name] = $value;
+            $this->unshared = $keepUnshared;
+
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->attributes[$name] = $value;
+
+        return $clone;
+    }
+
+    /**
+     * Anexa `ROUTE` e `ROUTE_VARIABLES` antes da requisição chegar a middlewares de rota ou controller.
+     *
+     * @param array<string,string> $variables
+     * @internal
+     */
+    public function attachRouteAttributes(string $routeKey, mixed $route, string $varsKey, array $variables): self
+    {
+        if ($this->unshared) {
+            $this->attributes[$routeKey] = $route;
+            $this->attributes[$varsKey] = $variables;
+            $this->unshared = false;
+
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->attributes[$routeKey] = $route;
+        $clone->attributes[$varsKey] = $variables;
+
+        return $clone;
+    }
+
+    public function attachKernelAndRoute(
+        string $scopeKey,
+        mixed $scope,
+        string $routeKey,
+        mixed $route,
+        string $varsKey,
+        array $variables,
+    ): self {
+        if ($this->unshared) {
+            $this->attributes[$scopeKey] = $scope;
+            $this->attributes[$routeKey] = $route;
+            $this->attributes[$varsKey] = $variables;
+            $this->unshared = false;
+
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->attributes[$scopeKey] = $scope;
+        $clone->attributes[$routeKey] = $route;
+        $clone->attributes[$varsKey] = $variables;
+
+        return $clone;
+    }
+
+    public function attachLazyKernelAndRoute(RouteDefinition $route): self
+    {
+        if ($this->unshared) {
+            $this->lazyRoute = $route;
+            $this->hasLazyScope = true;
+            $this->unshared = false;
+
+            return $this;
+        }
+
+        $clone = clone $this;
+        $clone->lazyRoute = $route;
+        $clone->hasLazyScope = true;
+
+        return $clone;
     }
 
     public function getProtocolVersion(): string
@@ -178,7 +296,7 @@ final class WorkermanServerRequest implements ServerRequestInterface
     public function getBody(): StreamInterface
     {
         if ($this->body === null) {
-            $raw = method_exists($this->native, 'rawBody') ? (string) $this->native->rawBody() : '';
+            $raw = ($this->isNativeWorkerman || method_exists($this->native, 'rawBody')) ? (string) $this->native->rawBody() : '';
             $this->body = new StringStream($raw);
         }
 
@@ -258,20 +376,29 @@ final class WorkermanServerRequest implements ServerRequestInterface
 
     public function getServerParams(): array
     {
-        return $this->serverParams ??= [
-            'REQUEST_METHOD' => $this->method,
-            'REQUEST_URI' => $this->target,
-            'QUERY_STRING' => $this->query,
-            'SERVER_PROTOCOL' => 'HTTP/' . $this->protocol,
-            'HTTP_HOST' => $this->port !== null ? $this->host . ':' . $this->port : $this->host,
-            'REMOTE_ADDR' => $this->remoteAddr,
-        ];
+        if ($this->serverParams === null) {
+            $remoteAddr = $this->remoteAddr;
+            if ($remoteAddr === '' && $this->connection !== null && method_exists($this->connection, 'getRemoteIp')) {
+                $remoteAddr = (string) $this->connection->getRemoteIp();
+            }
+
+            $this->serverParams = [
+                'REQUEST_METHOD' => $this->method,
+                'REQUEST_URI' => $this->target,
+                'QUERY_STRING' => $this->query,
+                'SERVER_PROTOCOL' => 'HTTP/' . $this->protocol,
+                'HTTP_HOST' => $this->port !== null ? $this->host . ':' . $this->port : $this->host,
+                'REMOTE_ADDR' => $remoteAddr,
+            ];
+        }
+
+        return $this->serverParams;
     }
 
     public function getCookieParams(): array
     {
         if ($this->cookieParams === null) {
-            $raw = method_exists($this->native, 'cookie') ? $this->native->cookie() : [];
+            $raw = ($this->isNativeWorkerman || method_exists($this->native, 'cookie')) ? $this->native->cookie() : [];
             $this->cookieParams = is_array($raw) ? $raw : [];
         }
 
@@ -292,7 +419,7 @@ final class WorkermanServerRequest implements ServerRequestInterface
             if ($this->query === '') {
                 $this->queryParams = [];
             } else {
-                $raw = method_exists($this->native, 'get') ? $this->native->get() : [];
+                $raw = ($this->isNativeWorkerman || method_exists($this->native, 'get')) ? $this->native->get() : [];
                 $this->queryParams = is_array($raw) ? $raw : [];
             }
         }
@@ -311,7 +438,7 @@ final class WorkermanServerRequest implements ServerRequestInterface
     public function getUploadedFiles(): array
     {
         if ($this->uploadedFiles === null) {
-            $raw = method_exists($this->native, 'file') ? $this->native->file() : [];
+            $raw = ($this->isNativeWorkerman || method_exists($this->native, 'file')) ? $this->native->file() : [];
             $this->uploadedFiles = is_array($raw) && $raw !== [] ? RuntimeHttp::normalizeUploadedFiles($raw) : [];
         }
 
@@ -329,7 +456,7 @@ final class WorkermanServerRequest implements ServerRequestInterface
     public function getParsedBody()
     {
         if (!$this->parsedBodyLoaded) {
-            $raw = method_exists($this->native, 'post') ? $this->native->post() : [];
+            $raw = ($this->isNativeWorkerman || method_exists($this->native, 'post')) ? $this->native->post() : [];
             $this->parsedBody = is_array($raw) && $raw !== [] ? $raw : null;
             $this->parsedBodyLoaded = true;
         }
@@ -352,17 +479,39 @@ final class WorkermanServerRequest implements ServerRequestInterface
 
     public function getAttributes(): array
     {
+        if ($this->lazyRoute !== null || $this->hasLazyScope) {
+            $this->materializeLazyAttributes();
+        }
+
         return $this->attributes;
     }
 
     public function getAttribute(string $name, $default = null)
     {
-        return array_key_exists($name, $this->attributes) ? $this->attributes[$name] : $default;
+        if (array_key_exists($name, $this->attributes)) {
+            return $this->attributes[$name];
+        }
+        if ($this->lazyRoute !== null) {
+            if ($name === RequestAttributes::ROUTE) {
+                return $this->lazyRoute;
+            }
+            if ($name === RequestAttributes::ROUTE_VARIABLES) {
+                return [];
+            }
+        }
+        if ($this->hasLazyScope && $name === RequestAttributes::SCOPE) {
+            return RequestScopeContext::current() ?? $default;
+        }
+
+        return $default;
     }
 
     public function withAttribute(string $name, $value): ServerRequestInterface
     {
         $clone = clone $this;
+        if ($clone->lazyRoute !== null || $clone->hasLazyScope) {
+            $clone->materializeLazyAttributes();
+        }
         $clone->attributes[$name] = $value;
 
         return $clone;
@@ -376,6 +525,9 @@ final class WorkermanServerRequest implements ServerRequestInterface
     public function withAttributes(array $attributes): self
     {
         $clone = clone $this;
+        if ($clone->lazyRoute !== null || $clone->hasLazyScope) {
+            $clone->materializeLazyAttributes();
+        }
         foreach ($attributes as $name => $value) {
             $clone->attributes[$name] = $value;
         }
@@ -385,25 +537,54 @@ final class WorkermanServerRequest implements ServerRequestInterface
 
     public function withoutAttribute(string $name): ServerRequestInterface
     {
-        if (!array_key_exists($name, $this->attributes)) {
+        $clone = clone $this;
+        if ($clone->lazyRoute !== null || $clone->hasLazyScope) {
+            $clone->materializeLazyAttributes();
+        }
+        if (!array_key_exists($name, $clone->attributes)) {
             return $this;
         }
 
-        $clone = clone $this;
         unset($clone->attributes[$name]);
 
         return $clone;
     }
 
+    private function materializeLazyAttributes(): void
+    {
+        if ($this->hasLazyScope) {
+            $this->hasLazyScope = false;
+            if (!array_key_exists(RequestAttributes::SCOPE, $this->attributes)) {
+                $scope = RequestScopeContext::current();
+                if ($scope !== null) {
+                    $this->attributes[RequestAttributes::SCOPE] = $scope;
+                }
+            }
+        }
+        if ($this->lazyRoute !== null) {
+            $route = $this->lazyRoute;
+            $this->lazyRoute = null;
+            if (!array_key_exists(RequestAttributes::ROUTE, $this->attributes)) {
+                $this->attributes[RequestAttributes::ROUTE] = $route;
+            }
+            if (!array_key_exists(RequestAttributes::ROUTE_VARIABLES, $this->attributes)) {
+                $this->attributes[RequestAttributes::ROUTE_VARIABLES] = [];
+            }
+        }
+    }
+
     private function readNativeHeader(string $lowerName): ?string
     {
-        if (!method_exists($this->native, 'header')) {
+        if (!$this->isNativeWorkerman && !method_exists($this->native, 'header')) {
             return null;
         }
 
         $val = $this->native->header($lowerName);
         if (is_string($val)) {
             return $val;
+        }
+        if ($this->isNativeWorkerman) {
+            return is_array($val) ? implode(', ', array_map('strval', $val)) : null;
         }
         if (is_array($val)) {
             if ($val !== [] && array_is_list($val)) {
@@ -436,7 +617,7 @@ final class WorkermanServerRequest implements ServerRequestInterface
         $this->headers = [];
         $this->headerNames = [];
 
-        $raw = method_exists($this->native, 'header') ? $this->native->header() : [];
+        $raw = ($this->isNativeWorkerman || method_exists($this->native, 'header')) ? $this->native->header() : [];
         if (!is_array($raw)) {
             return;
         }

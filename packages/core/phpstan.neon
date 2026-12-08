@@ -3,6 +3,8 @@ includes:
 
 parameters:
     level: 5
+    scanFiles:
+        - stubs/workerman.stub
     paths:
         - src
     treatPhpDocTypesAsCertain: false

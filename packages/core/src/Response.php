@@ -92,6 +92,7 @@ final class Response implements ResponseInterface
     private array $headerNames = [];
 
     private ?StreamInterface $stream = null;
+    private ?string $rawBody = null;
 
     /**
      * @param array<string,string|list<string>> $headers
@@ -130,9 +131,11 @@ final class Response implements ResponseInterface
         if ($body instanceof StreamInterface) {
             $this->stream = $body;
         } elseif ($body !== null && $body !== '') {
-            $this->stream = is_string($body)
-                ? new StringStream($body)
-                : \GuzzleHttp\Psr7\Utils::streamFor($body);
+            if (is_string($body)) {
+                $this->rawBody = $body;
+            } else {
+                $this->stream = \GuzzleHttp\Psr7\Utils::streamFor($body);
+            }
         }
     }
 
@@ -158,7 +161,7 @@ final class Response implements ResponseInterface
         $response = new self($status);
         $response->headerNames = ['content-type' => 'Content-Type'];
         $response->headers = ['Content-Type' => [$contentType]];
-        $response->stream = new StringStream($body);
+        $response->rawBody = $body;
 
         return $response;
     }
@@ -277,7 +280,12 @@ final class Response implements ResponseInterface
 
     public function getBody(): StreamInterface
     {
-        return $this->stream ??= new StringStream('');
+        if ($this->stream === null) {
+            $this->stream = new StringStream($this->rawBody ?? '');
+            $this->rawBody = null;
+        }
+
+        return $this->stream;
     }
 
     public function withBody(StreamInterface $body): static
@@ -288,6 +296,7 @@ final class Response implements ResponseInterface
 
         $clone = clone $this;
         $clone->stream = $body;
+        $clone->rawBody = null;
 
         return $clone;
     }
@@ -316,7 +325,70 @@ final class Response implements ResponseInterface
     }
 
     public function getCode(): int { return $this->statusCode; }
-    public function getContent(): string { return $this->stream === null ? '' : (string) $this->stream; }
+    public function getContent(): string { return $this->stream !== null ? (string) $this->stream : ($this->rawBody ?? ''); }
+
+    /**
+     * Indica se a resposta continua no estado inicial vazio (`200`, sem headers e sem stream).
+     *
+     * @internal
+     */
+    public function isEmptyDefault(): bool
+    {
+        return $this->stream === null && $this->rawBody === null && $this->headers === [] && $this->statusCode === 200;
+    }
+
+    /**
+     * Acesso rápido ao conteúdo bruto quando já está em memória (evita alocar `StringStream`).
+     *
+     * @internal
+     */
+    public function rawBodyString(): ?string
+    {
+        if ($this->stream === null) {
+            return $this->rawBody ?? '';
+        }
+
+        return $this->stream instanceof StringStream ? (string) $this->stream : null;
+    }
+
+    /**
+     * Serializa direto para HTTP/1.1 keep-alive usando `$headerNames` já normalizado em lowercase.
+     *
+     * @internal
+     */
+    public function toHttp11KeepAlive(string $payload, ?string $extraSetCookie = null): ?string
+    {
+        if (
+            isset($this->headerNames['transfer-encoding'])
+            || isset($this->headerNames['connection'])
+            || isset($this->headerNames['content-length'])
+        ) {
+            return null;
+        }
+
+        $status = $this->statusCode;
+        $noBody = ($status >= 100 && $status < 200) || $status === 204 || $status === 304;
+        $headers = '';
+        foreach ($this->headers as $name => $values) {
+            if (count($values) === 1) {
+                $headers .= $name . ': ' . $values[0] . "\r\n";
+            } else {
+                foreach ($values as $value) {
+                    $headers .= $name . ': ' . $value . "\r\n";
+                }
+            }
+        }
+        if ($extraSetCookie !== null) {
+            $headers .= 'Set-Cookie: ' . $extraSetCookie . "\r\n";
+        }
+        $headers .= "Connection: keep-alive\r\n";
+        if (!$noBody) {
+            $headers .= 'Content-Length: ' . strlen($payload) . "\r\n";
+        }
+
+        return 'HTTP/1.1 ' . $status . ($this->reasonPhrase !== '' ? ' ' . $this->reasonPhrase : '')
+            . "\r\n" . $headers . "\r\n" . ($noBody ? '' : $payload);
+    }
 
     public function withContentType(string $type, ?string $charset = null): static
     {

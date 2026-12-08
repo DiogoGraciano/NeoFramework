@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Diogodg\Neoorm;
 
+use Closure;
 use Diogodg\Neoorm\Transaction\TransactionRegistry;
 use Exception;
 use PDO;
@@ -15,6 +16,35 @@ use PDOException;
 final class Connection
 {
     private static ?PDO $pdo = null;
+    private static ?ConnectionPoolInterface $pool = null;
+    /** @var (Closure(): (int|string|null))|null */
+    private static ?Closure $scopeKeyResolver = null;
+    /** @var array<int|string,PDO> */
+    private static array $scopedConnections = [];
+
+    /**
+     * Configura um pool de conexões isolado por escopo/corrotina (ex.: Swoole corrotinas).
+     * Passar `null` restaura o modo singleton sequencial padrão.
+     *
+     * @param (callable(): (int|string|null))|null $scopeKeyResolver
+     */
+    public static function usePool(?ConnectionPoolInterface $pool, ?callable $scopeKeyResolver = null): void
+    {
+        if ($pool === null) {
+            foreach (self::$scopedConnections as $pdo) {
+                self::$pool?->release($pdo);
+            }
+            self::$scopedConnections = [];
+            self::$pool?->closeAll();
+            self::$pool = null;
+            self::$scopeKeyResolver = null;
+
+            return;
+        }
+
+        self::$pool = $pool;
+        self::$scopeKeyResolver = $scopeKeyResolver !== null ? Closure::fromCallable($scopeKeyResolver) : null;
+    }
 
     /**
      * Hook opcional para frameworks embrulharem o PDO (ex.: InstrumentedPdo).
@@ -67,6 +97,15 @@ final class Connection
      */
     public static function getConnection(): PDO
     {
+        $pool = self::$pool;
+        $resolver = self::$scopeKeyResolver;
+        if ($pool !== null && $resolver !== null) {
+            $scopeKey = $resolver();
+            if ($scopeKey !== null) {
+                return self::$scopedConnections[$scopeKey] ??= $pool->acquire();
+            }
+        }
+
         if (self::$pdo === null) {
             try {
                 // DatabaseConfig é a única fronteira que conhece DSN e opções do PDO.
@@ -92,7 +131,7 @@ final class Connection
      */
     public static function isOpen(): bool
     {
-        return self::$pdo !== null;
+        return self::$pdo !== null || self::$scopedConnections !== [];
     }
 
     /**
@@ -104,6 +143,14 @@ final class Connection
      */
     public static function close(): void
     {
+        if (self::$scopedConnections !== []) {
+            foreach (self::$scopedConnections as $pdo) {
+                TransactionRegistry::flush($pdo);
+            }
+            self::$scopedConnections = [];
+        }
+        self::$pool?->closeAll();
+
         if (self::$pdo !== null && self::$pdo->inTransaction()) {
             self::$pdo->rollBack();
         }
@@ -125,6 +172,19 @@ final class Connection
      */
     public static function resetAfterRequest(): void
     {
+        $pool = self::$pool;
+        $resolver = self::$scopeKeyResolver;
+        if ($pool !== null && $resolver !== null) {
+            $scopeKey = $resolver();
+            if ($scopeKey !== null && isset(self::$scopedConnections[$scopeKey])) {
+                $pdo = self::$scopedConnections[$scopeKey];
+                unset(self::$scopedConnections[$scopeKey]);
+                $pool->release($pdo);
+            }
+
+            return;
+        }
+
         if (self::$pdo === null) {
             return;
         }

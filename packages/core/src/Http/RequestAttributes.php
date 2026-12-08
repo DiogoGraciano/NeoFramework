@@ -13,4 +13,6 @@ final class RequestAttributes
     public const AUTH_GUARD = 'neoframework.auth_guard';
     /** Sessão semeada exclusivamente por TestClient. */
     public const SESSION = 'neoframework.test_session';
+    /** Estado de sessão isolado por requisição/corrotina (sem `$_SESSION`). */
+    public const SESSION_STATE = 'neoframework.session_state';
 }

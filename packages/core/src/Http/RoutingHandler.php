@@ -27,8 +27,7 @@ use NeoFramework\Core\RateLimit\RateLimiterInterface;
 use NeoFramework\Core\RateLimit\RateLimitPolicyRegistry;
 use NeoFramework\Core\Routing\Matcher;
 use NeoFramework\Core\Routing\RouteDefinition;
-use NeoFramework\Core\Runtime\SwooleServerRequest;
-use NeoFramework\Core\Runtime\WorkermanServerRequest;
+use NeoFramework\Core\Runtime\FastServerRequestInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -50,27 +49,48 @@ final class RoutingHandler implements RequestHandlerInterface
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $uri = $request->getUri();
-        $host = $uri->getHost();
+        $isLazyRuntime = $request instanceof FastServerRequestInterface;
+        if ($isLazyRuntime) {
+            $host = $request->rawHost();
+            $rawPath = $request->rawPath();
+        } else {
+            $uri = $request->getUri();
+            $host = $uri->getHost();
+            $rawPath = $uri->getPath();
+        }
         $this->assertTrustedHost($host);
 
         $basePath = (string) $request->getAttribute(RequestAttributes::BASE_PATH, '');
-        $path = $basePath === '' ? $uri->getPath() : BasePath::strip($uri->getPath(), $basePath);
+        $path = $basePath === '' ? $rawPath : BasePath::strip($rawPath, $basePath);
         $method = $request->getMethod();
         $match = $this->matcher->match($method, $path, $host);
         if ($match->status === 'not_found') throw new NotFoundException();
         if ($match->status === 'options') return (new \NeoFramework\Core\Response(204))->withHeader('Allow', implode(', ', $match->allowedMethods));
         if ($match->status === 'method_not_allowed') throw new MethodNotAllowedException($match->allowedMethods);
-        $request = ($request instanceof WorkermanServerRequest || $request instanceof SwooleServerRequest)
-            ? $request->withAttributes([
-                RequestAttributes::ROUTE => $match->route,
-                RequestAttributes::ROUTE_VARIABLES => $match->variables,
-            ])
+        $request = $isLazyRuntime
+            ? $request->attachRouteAttributes(
+                RequestAttributes::ROUTE,
+                $match->route,
+                RequestAttributes::ROUTE_VARIABLES,
+                $match->variables,
+            )
             : $request->withAttribute(RequestAttributes::ROUTE, $match->route)
                 ->withAttribute(RequestAttributes::ROUTE_VARIABLES, $match->variables);
         $scope = $request->getAttribute(RequestAttributes::SCOPE);
-        if ($scope instanceof RequestScopeInterface) { $scope->set(ServerRequestInterface::class, $request); $scope->set(RequestAttributes::ROUTE, $match->route); $scope->set(RequestAttributes::ROUTE_VARIABLES, $match->variables); }
-        if (Events::hasListeners()) {
+        if ($scope instanceof RequestScope) {
+            $scope->request = $request;
+            $scope->route = $match->route;
+            $scope->routeVariables = $match->variables;
+            $hasListeners = $scope->hasListeners;
+        } elseif ($scope instanceof RequestScopeInterface) {
+            $scope->set(ServerRequestInterface::class, $request);
+            $scope->set(RequestAttributes::ROUTE, $match->route);
+            $scope->set(RequestAttributes::ROUTE_VARIABLES, $match->variables);
+            $hasListeners = Events::hasListeners();
+        } else {
+            $hasListeners = Events::hasListeners();
+        }
+        if ($hasListeners) {
             Events::dispatch(new RouteMatched($request, $match->route, $match->variables));
         }
 
@@ -82,7 +102,7 @@ final class RoutingHandler implements RequestHandlerInterface
 
         $needsCsrf = $match->route->csrf && !isset(self::SAFE_METHODS[$method]) && !isset(self::SAFE_METHODS[strtoupper($method)]);
         if ($match->route->middleware === [] && $match->route->rateLimit === null && !$needsCsrf) {
-            return ActionHandler::invoke($match->route, $match->variables, $request, $this->container);
+            return ActionHandler::invoke($match->route, $match->variables, $request, $this->container, $hasListeners);
         }
 
         $middleware = $match->route->middleware;
