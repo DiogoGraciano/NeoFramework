@@ -1,20 +1,14 @@
-# Pacotes oficiais
+# Módulos do NeoFramework
 
-O monorepo mantém o Core, a NeoORM e os adapters opcionais sob `packages/` para
-que a mesma suíte valide tudo em conjunto antes de qualquer publicação ou split.
-Cada diretório possui `composer.json` próprio, sem dependência circular.
+Todos os módulos sob `packages/` são validados em conjunto pela mesma suíte de testes e distribuídos no pacote Packagist **`neoframework/neoframework`**.
 
-| Diretório | Pacote Composer | Responsabilidade | Dependência obrigatória |
+| Diretório | Namespace | Responsabilidade | Dependência adicional (somente quando usado) |
 |---|---|---|---|
-| `packages/core` | `diogodg/neoframework` | kernel HTTP, roteamento, validação, filas, CLI `neof` | PHP 8.4+, `diogodg/neoorm` |
-| `packages/orm` | `diogodg/neoorm` | ORM, query builder tipado, schema e migrações (`neoorm`) | PHP 8.4+, `ext-pdo` |
-| `packages/roadrunner` | `diogodg/neoframework-roadrunner` | worker HTTP do RoadRunner e bridge de sessão | Core, RoadRunner, PSR-7 |
-| `packages/opentelemetry` | `diogodg/neoframework-opentelemetry` | métricas e traces OTel | Core, API OTel |
-| `packages/image` | `diogodg/neoframework-image-gd` | resize, EXIF e reencode WebP | Core, `ext-gd`, `ext-exif` |
-| `packages/br-support` | `diogodg/neoframework-br-support` | CPF, CNPJ, CEP e DRE | PHP apenas |
+| `packages/core` | `NeoFramework\Core` | Kernel HTTP, roteamento, validação/DTOs, OpenAPI 3.1, auth, filas, templates, Vite e CLI `neof` | Nenhuma (PHP 8.4+) |
+| `packages/orm` | `Diogodg\Neoorm` | ORM relacional, query builder tipado, schema e migrações (`neoorm`) | `ext-pdo` |
+| `packages/br-support` | `NeoFramework\BrSupport` | Validação e formatação de CPF, CNPJ (numérico e alfanumérico), CEP e DRE | Nenhuma (PHP puro) |
+| `packages/image` | `NeoFramework\Image` | Resize, correção EXIF e conversão WebP via GD | `ext-gd`, `ext-exif` |
+| `packages/opentelemetry` | `NeoFramework\OpenTelemetry` | Adapters de métricas e traces para OpenTelemetry | `open-telemetry/api` |
+| `packages/roadrunner` | `NeoFramework\RoadRunner` | Worker HTTP PSR-7 do RoadRunner e `SessionBridge` | `spiral/roadrunner-http`, `nyholm/psr7` |
 
-O Core não requer nenhum dos adapters opcionais. Todos os módulos abaixo são
-distribuídos juntos no pacote Packagist `neoframework/neoframework` (que declara
-todos estes pacotes em `replace`). Para usar um adapter com dependência externa
-(RoadRunner, OpenTelemetry ou GD), basta instalar o respectivo pacote/extensão
-sugerido no `composer.json` raiz.
+Consulte a documentação completa em [`docs/`](../docs) ou em [diogograciano.github.io/NeoFramework](https://diogograciano.github.io/NeoFramework/).

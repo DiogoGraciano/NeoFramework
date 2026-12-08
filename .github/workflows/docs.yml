@@ -4,10 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - 'packages/core/docs/**'
-      - 'packages/core/package.json'
-      - 'packages/core/package-lock.json'
-      - 'packages/orm/docs/**'
+      - 'docs/**'
+      - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/docs.yml'
   workflow_dispatch:
 
@@ -38,25 +37,18 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: packages/core/package-lock.json
+          cache-dependency-path: package-lock.json
 
       - name: Instalar dependências
-        working-directory: packages/core
         run: npm ci
 
       - name: Gerar site
-        working-directory: packages/core
         run: npm run docs:build
-
-      - name: Incluir documentação estática da NeoORM em /orm
-        run: |
-          mkdir -p packages/core/docs/.vitepress/dist/orm
-          cp -r packages/orm/docs/. packages/core/docs/.vitepress/dist/orm/
 
       - name: Publicar artefato
         uses: actions/upload-pages-artifact@v5
         with:
-          path: packages/core/docs/.vitepress/dist
+          path: docs/.vitepress/dist
 
   deploy:
     environment:

@@ -20,7 +20,7 @@ declare(strict_types=1);
  *
  * Para métricas HTTP prontas — latência, status e rota — registre o listener do
  * Core nos dois eventos e ligue um exporter em Config/container.php. Sem exporter
- * o binding padrão descarta tudo. Ver docs/OBSERVABILITY.md.
+ * o binding padrão descarta tudo. Ver documentação: Observabilidade.
  *
  *   use NeoFramework\Core\Events\ExceptionRaised;
  *   use NeoFramework\Core\Observability\HttpMetricsListener;
@@ -31,7 +31,7 @@ declare(strict_types=1);
  *   ];
  *
  * Filas, migrações e autenticação também emitem eventos — JobProcessing,
- * JobProcessed, JobFailed, MigrationApplied, UserAuthenticated e UserLoggedOut.
- * Ver docs/EVENTS.md para o catálogo completo.
+ * JobProcessed, JobFailed, MigrationApplied, MigrationReverted,
+ * UserAuthenticated e UserLoggedOut. Ver documentação: Eventos.
  */
 return [];

@@ -17,8 +17,8 @@
 /packages/core/tests-junit.xml
 /packages/core/tests/runtime/Cache/
 /packages/core/tests/runtime/Logs/
-/packages/core/node_modules/
-/packages/core/docs/.vitepress/dist/
+/docs/.vitepress/dist/
+/docs/.vitepress/cache/
 
 /skeleton/vendor/
 /skeleton/node_modules/

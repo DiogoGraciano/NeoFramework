@@ -7,15 +7,15 @@
 /composer.lock export-ignore
 /docker export-ignore
 /docker-compose.yml export-ignore
+/docs export-ignore
+/package.json export-ignore
+/package-lock.json export-ignore
 /phpstan.neon export-ignore
 /skeleton export-ignore
 
 /packages/README.md export-ignore
 /packages/*/.gitattributes export-ignore
 /packages/*/.gitignore export-ignore
-/packages/*/docs export-ignore
 /packages/*/tests export-ignore
 /packages/*/UPGRADE.md export-ignore
 /packages/core/bin/coverage-check.php export-ignore
-/packages/core/package.json export-ignore
-/packages/core/package-lock.json export-ignore

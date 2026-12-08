@@ -1,14 +1,27 @@
 # NeoFramework
 
-Monorepo oficial do ecossistema **NeoFramework** para PHP 8.4+ (testado em 8.4, 8.5 e 8.6),
-publicado no Packagist como **`neoframework/neoframework`** e unificando o
-Core, a NeoORM, os adapters opcionais e o skeleton de aplicação sob um único
-repositório (`DiogoGraciano/NeoFramework`), um `composer.json` raiz e um
-pipeline de CI compartilhado.
+Framework HTTP, ORM tipado e ecossistema completo para **PHP 8.4+** (testado em 8.4, 8.5 e 8.6), construído sobre **PSR-3, PSR-7, PSR-11, PSR-14, PSR-15 e PSR-17**.
 
-> Os antigos repositórios individuais `DiogoGraciano/NeoFramework-Core` e
-> `DiogoGraciano/NeoORM` foram mantidos como arquivos públicos somente leitura;
-> todo o histórico de commits deles foi preservado aqui.
+Publicado no Packagist como **`neoframework/neoframework`**, reúne o kernel HTTP, a **NeoORM**, a CLI `neof` e os módulos oficiais em um único pacote.
+
+📚 **Documentação completa:** [diogograciano.github.io/NeoFramework](https://diogograciano.github.io/NeoFramework/)
+
+## Principais recursos
+
+- **HTTP moderno sobre PSRs:** roteamento por atributos (`#[Route]`, `#[RoutePrefix]`, `#[RouteHost]`, `#[RouteFallback]`) e API programática (`Config/routes.php`), mensagens PSR-7 imutáveis, middlewares PSR-15, URLs nomeadas e assinadas.
+- **DTOs tipados e OpenAPI 3.1:** binding e validação automática por atributos (`#[Email]`, `#[Length]`, `#[Rule]`, `#[ListOf]`, `#[Sensitive]`), erros em Problem Details (RFC 9457) e exportação nativa de especificação OpenAPI 3.1 (`php neof openapi:export`) com Swagger UI.
+- **NeoORM (PostgreSQL, MySQL e SQLite 3):** schema declarado em código, geração de tipos para IDE e PHPStan (`model:types`), query builder imutável, transações com savepoints e migrações SQL versionadas com `migration:up` e `migration:down`.
+- **Autenticação e autorização:** `SessionGuard`, `BearerTokenGuard` (com `PdoTokenRepository` para PostgreSQL/MySQL/SQLite), `JwtGuard` opcional (`HS256`/`HS384`/`HS512`), `PolicyRegistry` (`#[Authorize]`) e `LoginThrottle` contra força bruta.
+- **Segurança por padrão:** CSRF, CORS, headers de segurança e CSP, hosts/proxies confiáveis, rate limiting (janela fixa/deslizante com script Lua no Redis), criptografia autenticada (AES-256-CBC + HMAC-SHA3-512) e auto-escaping HTML em templates.
+- **Views, filas e infraestrutura:** motor de templates com integração nativa ao **Vite** (HMR e Tailwind v4), filas de jobs (`files` e `redis`), agendador (`Scheduler`), cache PSR-6 com tags, e-mail SMTP, uploads seguros em stream (local e S3) e logging estruturado com redação automática de segredos.
+- **Pronto para runtimes persistentes:** suporte testado para **PHP-FPM**, **FrankenPHP**, **RoadRunner** e **Swoole**, com isolamento por `RequestScope` e reset explícito de serviços (`ResettableInterface`).
+- **Módulos oficiais incluídos:** `BR Support` (CPF, CNPJ numérico/alfanumérico, CEP e DRE), `Image GD` (EXIF + WebP), `OpenTelemetry` (traces e métricas) e `RoadRunner` (worker + `SessionBridge`).
+- **Testes em memória:** `HttpTestCase`/`TestClient` executando o kernel real sem servidor, `DatabaseTransactions` e fakes prontos (`FakeQueue`, `FakeDispatcher`, `FakeMailer`, `FakeCache`, `FakeClock`, `InMemoryDisk`).
+
+## Requisitos
+
+- PHP **8.4+** com `ext-pdo`, `ext-json`, `ext-mbstring`, `ext-intl`, `ext-openssl`, `ext-fileinfo` e `ext-simplexml`
+- Composer
 
 ## Instalação
 
@@ -16,38 +29,139 @@ pipeline de CI compartilhado.
 composer require neoframework/neoframework
 ```
 
-O pacote entrega o Core, a NeoORM e os adapters oficiais (substituindo os nomes
-antigos `diogodg/neoframework`, `diogodg/neoorm` e `diogodg/neoframework-*` via
-`replace`), além dos binários `vendor/bin/neof` e `vendor/bin/neoorm`.
+O pacote disponibiliza os binários `vendor/bin/neof` (CLI principal) e `vendor/bin/neoorm` (CLI da NeoORM).
 
-Adapters que dependem de SDKs ou extensões externas só exigem instalar a
-dependência correspondente quando usados:
+Recursos que dependem de SDKs ou extensões externas exigem apenas instalar a dependência correspondente quando utilizados:
 
-- **S3 (`FileStorage`):** `league/flysystem-aws-s3-v3`
-- **Imagens (`GdImageProcessor`):** extensão PHP `ext-gd`
-- **OpenTelemetry:** `open-telemetry/api`
-- **RoadRunner:** `spiral/roadrunner-http` e `nyholm/psr7`
+| Recurso | Requisito opcional |
+|---|---|
+| Disco S3 (`FileStorage`) | `composer require league/flysystem-aws-s3-v3` |
+| Processamento de imagens (`GdImageProcessor`) | Extensões PHP `ext-gd` (com WebP) e `ext-exif` |
+| OpenTelemetry (`OpenTelemetryTracer` / métricas) | `composer require open-telemetry/api` |
+| RoadRunner (`RoadRunnerWorker`) | `composer require spiral/roadrunner-http nyholm/psr7` |
+
+## Exemplo rápido
+
+### Controller com rota, DTO validado e resposta JSON
+
+```php
+<?php
+declare(strict_types=1);
+
+namespace App\Controllers;
+
+use App\Requests\CreateUserRequest;
+use NeoFramework\Core\Abstract\Controller;
+use NeoFramework\Core\Attributes\{Email, Length, Route, RoutePrefix, Sensitive};
+use NeoFramework\Core\Response;
+
+final readonly class CreateUserRequest
+{
+    public function __construct(
+        #[Email] public string $email,
+        #[Length(min: 8)] #[Sensitive] public string $password,
+    ) {}
+}
+
+#[RoutePrefix('/api/users')]
+final class UserController extends Controller
+{
+    #[Route('/', ['POST'], validCsrf: false, name: 'users.store')]
+    public function store(CreateUserRequest $input): Response
+    {
+        return $this->json(['email' => $input->email], 201);
+    }
+
+    #[Route('/{id:\d+}', ['GET'], name: 'users.show')]
+    public function show(int $id): Response
+    {
+        return $this->json(['id' => $id]);
+    }
+}
+```
+
+### Consulta tipada com a NeoORM
+
+```php
+use App\Models\Generated\Tables;
+use Diogodg\Neoorm\Query\Database;
+use function Diogodg\Neoorm\Query\{desc, eq};
+
+$db = Database::fromConfig();
+$u  = Tables::users();
+
+$ativos = $db->select()->from($u)
+    ->where(eq($u->active, true))
+    ->orderBy(desc($u->created_at))
+    ->limit(20)
+    ->all(); // list<UsersRow>
+```
+
+## Começando com o skeleton de aplicação
+
+O diretório [`skeleton/`](skeleton) traz uma aplicação inicial pronta com `App/`, `Config/`, `public/`, `resources/` (Vite + Tailwind v4), `Tests/` e o wrapper `neof`.
+
+Para iniciar um novo projeto a partir dele:
+
+```bash
+git clone --depth 1 https://github.com/DiogoGraciano/NeoFramework.git neo-tmp
+cp -R neo-tmp/skeleton meu-projeto
+rm -rf neo-tmp
+cd meu-projeto
+```
+
+Edite o `composer.json` do novo projeto removendo o bloco `repositories` (usado apenas para desenvolvimento dentro deste repositório) e apontando `require` para `neoframework/neoframework`:
+
+```json
+{
+    "require": {
+        "php": ">=8.4",
+        "neoframework/neoframework": "^2.1"
+    }
+}
+```
+
+Instale as dependências e inicie o servidor local:
+
+```bash
+composer install
+cp .env.example .env
+php -S localhost:8000 -t public
+```
+
+Consulte [`skeleton/README.md`](skeleton/README.md) para detalhes completos da estrutura inicial.
+
+## Documentação
+
+A documentação completa do framework — guias, referência HTTP, CLI `neof`, **NeoORM**, módulos oficiais e operação — está em [`docs/`](docs) (VitePress) e publicada em [diogograciano.github.io/NeoFramework](https://diogograciano.github.io/NeoFramework/).
+
+Para visualizar ou gerar o site localmente:
+
+```bash
+npm install
+npm run docs:dev     # servidor local com live reload
+npm run docs:build   # gera o site estático em docs/.vitepress/dist
+```
 
 ## Estrutura do repositório
 
-| Diretório | Pacote interno (`replace`) | Responsabilidade |
-|---|---|---|
-| [`packages/core`](packages/core) | `diogodg/neoframework` | Kernel HTTP, roteamento, validação, filas e CLI `neof` |
-| [`packages/orm`](packages/orm) | `diogodg/neoorm` | ORM relacional, query builder tipado, schema e migrações (`neoorm`) |
-| [`packages/roadrunner`](packages/roadrunner) | `diogodg/neoframework-roadrunner` | Worker HTTP do RoadRunner e bridge de sessão |
-| [`packages/opentelemetry`](packages/opentelemetry) | `diogodg/neoframework-opentelemetry` | Métricas e traces OpenTelemetry |
-| [`packages/image`](packages/image) | `diogodg/neoframework-image-gd` | Resize, EXIF e reencode WebP via GD |
-| [`packages/br-support`](packages/br-support) | `diogodg/neoframework-br-support` | Utilitários de CPF, CNPJ, CEP e DRE |
-| [`skeleton`](skeleton) | `neoframework/skeleton` | Esqueleto inicial de aplicação NeoFramework (uso local/referência) |
+| Diretório | Responsabilidade |
+|---|---|
+| [`packages/core`](packages/core) | Kernel HTTP, roteamento, validação/DTOs, OpenAPI 3.1, auth, filas, templates, Vite e CLI `neof` |
+| [`packages/orm`](packages/orm) | NeoORM: schema em código, geração de tipos, query builder tipado e migrações (`neoorm`) |
+| [`packages/br-support`](packages/br-support) | Validação e formatação de CPF, CNPJ (numérico e alfanumérico), CEP e DRE |
+| [`packages/image`](packages/image) | Processamento de imagens via GD (redimensionamento, EXIF e conversão WebP) |
+| [`packages/opentelemetry`](packages/opentelemetry) | Adapters de tracing e métricas para OpenTelemetry |
+| [`packages/roadrunner`](packages/roadrunner) | Worker HTTP PSR-7 para RoadRunner e `SessionBridge` |
+| [`skeleton`](skeleton) | Esqueleto de referência para novas aplicações |
+| [`docs`](docs) | Portal unificado de documentação (VitePress) |
 
-## Desenvolvimento local
+## Desenvolvimento do framework
 
-Todos os serviços (PHP 8.4, PostgreSQL 17, MySQL 8, Redis, MinIO e runtimes
-persistentes FPM/FrankenPHP/RoadRunner/Swoole) sobem a partir do
-[`docker-compose.yml`](docker-compose.yml) na raiz:
+O ambiente completo de desenvolvimento e testes (PHP 8.4, PostgreSQL 17, MySQL 8, Redis, MinIO, PHP-FPM/Nginx, FrankenPHP, RoadRunner e Swoole) está definido em [`docker-compose.yml`](docker-compose.yml):
 
 ```bash
-docker compose build php fpm
+docker compose build php
 docker compose build roadrunner swoole
 docker compose up -d php postgres mysql redis minio
 docker compose exec php composer install
@@ -56,7 +170,7 @@ docker compose exec php composer install
 ### Scripts principais
 
 ```bash
-# Valida todos os composer.json (raiz, pacotes e skeleton)
+# Valida todos os composer.json do repositório
 composer validate:packages
 
 # Estilo (PHP CS Fixer) e análise estática (PHPStan Core + NeoORM)
@@ -71,7 +185,7 @@ composer test:all
 # Integração da NeoORM (PostgreSQL e MySQL)
 composer test:orm:integration
 
-# Cobertura e mutação do Core
+# Cobertura (piso 90%) e mutação (Infection) do Core
 composer test:core:coverage
 composer test:core:mutation
 
@@ -79,20 +193,6 @@ composer test:core:mutation
 composer test:core:runtime
 ```
 
-### Skeleton de aplicação
+## Licença
 
-O diretório [`skeleton/`](skeleton) usa path repository apontando para
-`../packages/*`, então `composer install` dentro dele resolve automaticamente
-todos os pacotes locais por symlink:
-
-```bash
-cd skeleton
-composer install
-php neof about --json
-```
-
-## Documentação
-
-- Guia e referência do Core (VitePress): [`packages/core/docs`](packages/core/docs)
-  (`npm --prefix packages/core run docs:dev` / `docs:build`)
-- Documentação estática da NeoORM: [`packages/orm/docs`](packages/orm/docs)
+Distribuído sob a licença [MIT](LICENSE).
