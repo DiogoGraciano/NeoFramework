@@ -51,51 +51,52 @@
   },
   "neoframework-swoole": {
     "json": {
-      "rps": 226463.7,
-      "avg_ms": 2.14,
-      "p99_ms": 8.04,
-      "errors": 0
+      "rps": 331998.8,
+      "best_c": 256,
+      "avg_ms": 0.712,
+      "p99_ms": 2.6,
+      "errors": false
     },
     "plaintext": {
-      "rps": 219480.5,
+      "rps": 338821.2,
       "best_c": 256,
-      "avg_ms": 1.17,
-      "p99_ms": 4.63,
+      "avg_ms": 0.664,
+      "p99_ms": 2.36,
       "errors": false
     },
     "db": {
-      "rps": 90011.7,
+      "rps": 108094.1,
       "best_c": 256,
-      "avg_ms": 3.09,
-      "p99_ms": 9.49,
+      "avg_ms": 2.51,
+      "p99_ms": 7.91,
       "errors": false
     },
     "queries": {
-      "rps": 14291.9,
+      "rps": 14864.8,
       "best_c": 256,
-      "avg_ms": 19.33,
-      "p99_ms": 59.26,
+      "avg_ms": 18.66,
+      "p99_ms": 59.01,
       "errors": false
     },
     "fortunes": {
-      "rps": 84105.2,
+      "rps": 101397.1,
       "best_c": 256,
-      "avg_ms": 3.48,
-      "p99_ms": 12.28,
+      "avg_ms": 2.69,
+      "p99_ms": 8.41,
       "errors": false
     },
     "updates": {
-      "rps": 6946.6,
+      "rps": 7077.4,
       "best_c": 256,
-      "avg_ms": 39.1,
-      "p99_ms": 108.39,
+      "avg_ms": 42.23,
+      "p99_ms": 146.32,
       "errors": false
     },
     "cached": {
-      "rps": 188795.6,
+      "rps": 282030.9,
       "best_c": 256,
-      "avg_ms": 1.39,
-      "p99_ms": 5.38,
+      "avg_ms": 0.812,
+      "p99_ms": 2.64,
       "errors": false
     }
   },
@@ -151,51 +152,52 @@
   },
   "neoframework-frankenphp": {
     "json": {
-      "rps": 62240.7,
-      "avg_ms": 9.36,
-      "p99_ms": 37.01,
-      "errors": 0
+      "rps": 62646.9,
+      "best_c": 256,
+      "avg_ms": 4.41,
+      "p99_ms": 15.31,
+      "errors": false
     },
     "plaintext": {
-      "rps": 59552.9,
+      "rps": 62538.6,
       "best_c": 256,
-      "avg_ms": 4.66,
-      "p99_ms": 16.16,
+      "avg_ms": 4.41,
+      "p99_ms": 15.18,
       "errors": false
     },
     "db": {
-      "rps": 46525.5,
+      "rps": 48131.3,
       "best_c": 256,
-      "avg_ms": 5.7,
-      "p99_ms": 17.6,
+      "avg_ms": 5.55,
+      "p99_ms": 17.64,
       "errors": false
     },
     "queries": {
-      "rps": 10074.5,
+      "rps": 10257.3,
       "best_c": 64,
-      "avg_ms": 6.28,
-      "p99_ms": 7.86,
+      "avg_ms": 6.22,
+      "p99_ms": 7.74,
       "errors": false
     },
     "fortunes": {
-      "rps": 43494.6,
+      "rps": 47442.5,
       "best_c": 256,
-      "avg_ms": 6.1,
-      "p99_ms": 19.0,
+      "avg_ms": 5.56,
+      "p99_ms": 16.63,
       "errors": false
     },
     "updates": {
-      "rps": 5915.6,
+      "rps": 5970.8,
       "best_c": 64,
-      "avg_ms": 10.79,
-      "p99_ms": 13.37,
+      "avg_ms": 10.69,
+      "p99_ms": 13.19,
       "errors": false
     },
     "cached": {
-      "rps": 54951.8,
+      "rps": 58424.4,
       "best_c": 256,
-      "avg_ms": 5.07,
-      "p99_ms": 17.77,
+      "avg_ms": 4.68,
+      "p99_ms": 15.66,
       "errors": false
     }
   },
@@ -351,52 +353,52 @@
   },
   "neoframework-workerman": {
     "json": {
-      "rps": 250014.5,
+      "rps": 372540.0,
       "best_c": 256,
-      "avg_ms": 0.88,
-      "p99_ms": 2.98,
+      "avg_ms": 0.476,
+      "p99_ms": 1.85,
       "errors": false
     },
     "plaintext": {
-      "rps": 251336.8,
+      "rps": 379939.1,
       "best_c": 256,
-      "avg_ms": 0.87,
-      "p99_ms": 2.9,
+      "avg_ms": 0.475,
+      "p99_ms": 1.93,
       "errors": false
     },
     "db": {
-      "rps": 96474.3,
-      "best_c": 256,
-      "avg_ms": 2.65,
-      "p99_ms": 5.93,
+      "rps": 118999.1,
+      "best_c": 64,
+      "avg_ms": 0.576,
+      "p99_ms": 2.21,
       "errors": false
     },
     "queries": {
-      "rps": 14546.4,
+      "rps": 15202.1,
       "best_c": 256,
-      "avg_ms": 17.58,
-      "p99_ms": 40.48,
+      "avg_ms": 16.86,
+      "p99_ms": 40.16,
       "errors": false
     },
     "fortunes": {
-      "rps": 90297.5,
+      "rps": 110832.5,
       "best_c": 256,
-      "avg_ms": 2.83,
-      "p99_ms": 6.29,
+      "avg_ms": 2.31,
+      "p99_ms": 5.42,
       "errors": false
     },
     "updates": {
-      "rps": 6938.8,
+      "rps": 7077.1,
       "best_c": 256,
-      "avg_ms": 36.71,
-      "p99_ms": 78.57,
+      "avg_ms": 35.91,
+      "p99_ms": 73.62,
       "errors": false
     },
     "cached": {
-      "rps": 216129.7,
+      "rps": 327718.0,
       "best_c": 256,
-      "avg_ms": 1.02,
-      "p99_ms": 3.24,
+      "avg_ms": 0.686,
+      "p99_ms": 2.71,
       "errors": false
     }
   },

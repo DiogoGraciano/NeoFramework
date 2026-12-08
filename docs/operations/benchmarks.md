@@ -18,10 +18,10 @@ Valores de pico em **requisições por segundo (maior é melhor)**:
 | Framework / Stack | JSON | Plaintext | DB (1) | Queries (20) | Fortunes | Updates (20) | Cached (20) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **Webman 2** (Workerman + libevent · PDO) | 470.313 | 470.924 | 182.583 | 15.246 | 145.007 | 7.186 | 435.612 |
-| **NeoFramework** (`WorkermanWorker` + libevent · PDO) | **250.014** | **251.337** | **96.474** | **14.546** | **90.298** | **6.939** | **216.130** |
-| **NeoFramework** (`SwooleWorker` · PDO) | **226.464** | **219.480** | **90.012** | **14.292** | **84.105** | **6.947** | **188.796** |
+| **NeoFramework** (`WorkermanWorker` + libevent · PDO) | **372.540** | **379.939** | **118.999** | **15.202** | **110.833** | **7.077** | **327.718** |
+| **NeoFramework** (`SwooleWorker` · PDO) | **331.999** | **338.821** | **108.094** | **14.865** | **101.397** | **7.077** | **282.031** |
 | **Slim 4** (FrankenPHP Worker · PDO) | 66.259 | 62.662 | 50.199 | 10.435 | 48.714 | 6.015 | 60.122 |
-| **NeoFramework** (`FrankenPhpWorker` · PDO) | **62.241** | **59.553** | **46.526** | **10.074** | **43.495** | **5.916** | **54.952** |
+| **NeoFramework** (`FrankenPhpWorker` · PDO) | **62.647** | **62.539** | **48.131** | **10.257** | **47.442** | **5.971** | **58.424** |
 | **NeoFramework** (`FrankenPhpWorker` · **NeoORM 2**) | **62.241** | **59.086** | **44.058** | **7.877** | **43.721** | **4.089** | **54.737** |
 | **Symfony 7.4** (FrankenPHP Worker · PDO) | 46.794 | 43.802 | 35.514 | 8.338 | 34.707 | 5.577 | 24.664 |
 | **Laravel 13.45** (Octane FrankenPHP · Eloquent) | 16.612 | 16.376 | 11.447 | 2.038 | 10.413 | 1.068 | 15.271 |
@@ -34,10 +34,10 @@ Valores de pico em **requisições por segundo (maior é melhor)**:
 
 | Framework / Runtime | Pico (`/json`) | Observação |
 |---|---:|---|
-| **NeoFramework** (`WorkermanWorker`) | **250.014 req/s** | 16 workers, `reusePort`, `ext-event`, 0 erros |
-| **NeoFramework** (`SwooleWorker`) | **226.464 req/s** | 16 workers, 0 erros |
+| **NeoFramework** (`WorkermanWorker`) | **372.540 req/s** | 16 workers, `reusePort`, `ext-event`, 100% PSR-7/PSR-15, 0 erros |
+| **NeoFramework** (`SwooleWorker`) | **331.999 req/s** | 16 workers, `SwooleServerRequest` lazy PSR-7/PSR-15, 0 erros |
 | **PHP Raw** (FrankenPHP Worker) | 93.503 req/s | Baseline sem framework no FrankenPHP |
-| **NeoFramework** (`FrankenPhpWorker`) | **62.241 req/s** | 16 workers, 0 erros |
+| **NeoFramework** (`FrankenPhpWorker`) | **62.647 req/s** | 16 workers, 0 erros |
 | **NeoFramework** (`RoadRunnerWorker`) | **46.633 req/s** | 16 workers, p99 12,7 ms, 0 erros |
 | **Slim 4** (Nginx + PHP-FPM) | 44.915 req/s | 32 workers FPM |
 | **NeoFramework** (Nginx + PHP-FPM) | **17.651 req/s** | 32 workers FPM (`Kernel::init()`) |
@@ -47,8 +47,8 @@ Valores de pico em **requisições por segundo (maior é melhor)**:
 
 ## Destaques arquiteturais
 
-- **Workerman e Swoole**: com `WorkermanWorker`, o NeoFramework alcança **250k req/s** em JSON/Plaintext, **96,5k req/s** em Single DB Query e **95%–97% do Webman 2** em cargas pesadas de banco (`Queries 20` e `Updates 20`), mesmo mantendo toda a pilha PSR-7/PSR-15, DI, `RequestScope` e `X-Request-Id`.
-- **Mesmo runtime FrankenPHP Worker**: `NeoFramework` supera **Symfony 7.4** em todos os 7 testes (**+6% a +123%**) e **Laravel 13 + Octane** em **3,6× a 5,5×**, ficando em **90%–98%** do micro-framework **Slim 4**.
+- **Workerman e Swoole**: com `WorkermanWorker` e `SwooleWorker` sobre adaptadores PSR-7 lazy (`WorkermanServerRequest` / `SwooleServerRequest` + `SimpleUri` RFC 3986), o NeoFramework alcança **372,5k / 332,0k req/s** em JSON (`+49%` / `+47%`), **379,9k / 338,8k req/s** em Plaintext (`+51%` / `+54%`), **327,7k / 282,0k req/s** em Cached (20) e **97,5%–99,7% do Webman 2** em cargas pesadas de PostgreSQL (`Queries 20` e `Updates 20`) — mantendo 100% da pilha PSR-7/PSR-15, DI, `RequestScope`, `TRUSTED_PROXIES` e `X-Request-Id`.
+- **Mesmo runtime FrankenPHP Worker**: `NeoFramework` supera **Symfony 7.4** em todos os 7 testes (**+7% a +137%**) e **Laravel 13 + Octane** em **3,8× a 5,6×**, ficando em **95%–100%** do micro-framework **Slim 4** (empatando em Plaintext e Updates).
 - **NeoORM 2 vs Eloquent e PDO**: com cache LRU de `PDOStatement` e compartilhamento de `Compiler` por conexão, a **NeoORM 2** entrega **95%–100% do throughput de PDO puro** em `/db` e `/fortunes`, supera **Symfony 7.4 (PDO)** em ambos e é **3,8× a 4,2× mais rápida que Laravel 13 + Eloquent** em todos os testes de banco.
 - **PHP-FPM clássico**: mesmo sem worker persistente, `NeoFramework` (`17.651 req/s`) supera **Symfony 7.4 FPM** (`16.212`), **Laravel 13 FPM** (`7.773`), **CodeIgniter 4 FPM** (`7.661`) e até **Laravel 13 + Octane FrankenPHP** (`16.612`).
 

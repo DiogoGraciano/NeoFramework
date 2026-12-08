@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground); }
+  .wrap { display: flex; flex-direction: column; gap: 14px; }
+
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 560px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 14px 12px;
+  }
+  .kpi-label { font-size: 11px; color: var(--muted-foreground); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 6px; }
+  .kpi-val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; color: var(--foreground); }
+  .kpi-sub { font-size: 11px; margin-top: 5px; color: var(--muted-foreground); font-variant-numeric: tabular-nums; }
+  .badge-up { color: var(--success); font-weight: 600; }
+
+  .box {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+  }
+  .box-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .box-title { font-size: 13px; font-weight: 600; color: var(--foreground); }
+  .legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted-foreground); }
+  .leg-item { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 2px; display: inline-block; }
+
+  .group-list { display: flex; flex-direction: column; gap: 12px; }
+  .test-row { display: grid; grid-template-columns: 90px 1fr 78px; gap: 10px; align-items: center; }
+  @media (max-width: 520px) { .test-row { grid-template-columns: 72px 1fr 66px; gap: 6px; } }
+  .test-name { font-size: 12px; font-weight: 600; color: var(--foreground); }
+  .test-scale { font-size: 10px; color: var(--muted-foreground); display: block; font-weight: 400; }
+
+  .bars { display: flex; flex-direction: column; gap: 4px; }
+  .bar-row { display: grid; grid-template-columns: 1fr 48px; align-items: center; gap: 8px; }
+  .bar-track {
+    position: relative;
+    height: 11px;
+    background: var(--secondary);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-fill { height: 100%; border-radius: 3px; }
+  .bar-webman { background: var(--chart-3); opacity: 0.8; }
+  .bar-wm     { background: var(--chart-1); }
+  .bar-sw     { background: var(--chart-2); }
+
+  .bar-val {
+    text-align: right;
+    font-size: 10px;
+    font-family: var(--font-mono, monospace);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted-foreground);
+  }
+  .bar-val-strong { color: var(--foreground); font-weight: 600; }
+
+  .delta-col { text-align: right; font-variant-numeric: tabular-nums; }
+  .delta-main { font-size: 11px; font-weight: 700; color: var(--success); }
+  .delta-sub { font-size: 10px; color: var(--muted-foreground); }
+
+  .runtimes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  @media (max-width: 560px) { .runtimes { grid-template-columns: 1fr; } }
+  .rt-card {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+  }
+  .rt-name { font-size: 12px; font-weight: 600; margin-bottom: 8px; color: var(--foreground); }
+  .rt-line { display: flex; justify-content: space-between; font-size: 11px; padding: 2px 0; font-variant-numeric: tabular-nums; }
+  .rt-lbl { color: var(--muted-foreground); }
+  .rt-num { font-family: var(--font-mono, monospace); color: var(--foreground); }
+  .rt-pct { color: var(--success); font-weight: 600; margin-left: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="kpis">
+    <div class="kpi">
+      <div class="kpi-label">Workerman JSON / PT</div>
+      <div class="kpi-val">373k / 380k</div>
+      <div class="kpi-sub"><span class="badge-up">+49% / +51%</span> vs v2.2.0</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Swoole JSON / PT</div>
+      <div class="kpi-val">332k / 339k</div>
+      <div class="kpi-sub"><span class="badge-up">+47% / +54%</span> vs v2.2.0</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Swoole Cached (20)</div>
+      <div class="kpi-val">282.0k</div>
+      <div class="kpi-sub"><span class="badge-up">+49.4%</span> (era 188.8k)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">PostgreSQL Q20 / U20</div>
+      <div class="kpi-val">98–99.7%</div>
+      <div class="kpi-sub">15.2k Q20 · 7.1k U20 vs Webman</div>
+    </div>
+  </div>
+
+  <div class="box">
+    <div class="box-head">
+      <div class="box-title">Webman 2 × NeoFramework Workerman × NeoFramework Swoole (100% PSR-7/PSR-15 + RFC 3986)</div>
+      <div class="legend">
+        <span class="leg-item"><span class="dot" style="background:var(--chart-3);opacity:.8"></span>Webman 2 (sem PSR)</span>
+        <span class="leg-item"><span class="dot" style="background:var(--chart-1)"></span>NeoFramework Workerman</span>
+        <span class="leg-item"><span class="dot" style="background:var(--chart-2)"></span>NeoFramework Swoole</span>
+      </div>
+    </div>
+    <div class="group-list" id="rows"></div>
+  </div>
+
+  <div class="box">
+    <div class="box-head">
+      <div class="box-title">Ganho acumulado vs v2.2.0 nos 3 runtimes NeoFramework (0 erros)</div>
+    </div>
+    <div class="runtimes">
+      <div class="rt-card">
+        <div class="rt-name">WorkermanWorker</div>
+        <div class="rt-line"><span class="rt-lbl">JSON</span><span class="rt-num">372.5k <span class="rt-pct">+49.0%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Plaintext</span><span class="rt-num">379.9k <span class="rt-pct">+51.2%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">DB (1)</span><span class="rt-num">119.0k <span class="rt-pct">+23.3%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Fortunes</span><span class="rt-num">110.8k <span class="rt-pct">+22.7%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Cached (20)</span><span class="rt-num">327.7k <span class="rt-pct">+51.6%</span></span></div>
+      </div>
+      <div class="rt-card">
+        <div class="rt-name">SwooleWorker</div>
+        <div class="rt-line"><span class="rt-lbl">JSON</span><span class="rt-num">332.0k <span class="rt-pct">+46.6%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Plaintext</span><span class="rt-num">338.8k <span class="rt-pct">+54.4%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">DB (1)</span><span class="rt-num">108.1k <span class="rt-pct">+20.1%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Fortunes</span><span class="rt-num">101.4k <span class="rt-pct">+20.6%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Cached (20)</span><span class="rt-num">282.0k <span class="rt-pct">+49.4%</span></span></div>
+      </div>
+      <div class="rt-card">
+        <div class="rt-name">FrankenPhpWorker</div>
+        <div class="rt-line"><span class="rt-lbl">JSON</span><span class="rt-num">62.6k <span class="rt-pct">+0.7%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Plaintext</span><span class="rt-num">62.5k <span class="rt-pct">+5.0%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">DB (1)</span><span class="rt-num">48.1k <span class="rt-pct">+3.5%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Fortunes</span><span class="rt-num">47.4k <span class="rt-pct">+9.1%</span></span></div>
+        <div class="rt-line"><span class="rt-lbl">Cached (20)</span><span class="rt-num">58.4k <span class="rt-pct">+6.3%</span></span></div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+  const tests = [
+    { name: 'JSON',        sub: 'overhead puro',   webman: 470313, wm: 372540, sw: 331999, swBefore: 226464 },
+    { name: 'Plaintext',   sub: 'overhead puro',   webman: 470924, wm: 379939, sw: 338821, swBefore: 219480 },
+    { name: 'Cached (20)', sub: 'cache memória',   webman: 435612, wm: 327718, sw: 282031, swBefore: 188796 },
+    { name: 'DB (1)',      sub: '1 SELECT PG',     webman: 182583, wm: 118999, sw: 108094, swBefore: 90012  },
+    { name: 'Fortunes',    sub: 'DB + HTML esc.',  webman: 145007, wm: 110833, sw: 101397, swBefore: 84105  },
+    { name: 'Queries (20)',sub: '20 SELECT PG',    webman: 15246,  wm: 15202,  sw: 14865,  swBefore: 14292  },
+    { name: 'Updates (20)',sub: '20 R+W PG',       webman: 7186,   wm: 7077,   sw: 7077,   swBefore: 6947   }
+  ];
+  const fmt = n => n >= 100000 ? (n/1000).toFixed(1) + 'k' : n.toLocaleString('pt-BR');
+  const root = document.getElementById('rows');
+  for (const t of tests) {
+    const max = Math.max(t.webman, t.wm, t.sw);
+    const swGain = ((t.sw - t.swBefore) / t.swBefore * 100).toFixed(1);
+    const wmPct = (t.wm / t.webman * 100).toFixed(1);
+    const row = document.createElement('div');
+    row.className = 'test-row';
+    row.innerHTML = `
+      <div class="test-name">${t.name}<span class="test-scale">${t.sub}</span></div>
+      <div class="bars">
+        <div class="bar-row"><div class="bar-track"><div class="bar-fill bar-webman" style="width:${(t.webman/max*100).toFixed(1)}%"></div></div><span class="bar-val">${fmt(t.webman)}</span></div>
+        <div class="bar-row"><div class="bar-track"><div class="bar-fill bar-wm"     style="width:${(t.wm/max*100).toFixed(1)}%"></div></div><span class="bar-val bar-val-strong">${fmt(t.wm)}</span></div>
+        <div class="bar-row"><div class="bar-track"><div class="bar-fill bar-sw"     style="width:${(t.sw/max*100).toFixed(1)}%"></div></div><span class="bar-val bar-val-strong">${fmt(t.sw)}</span></div>
+      </div>
+      <div class="delta-col">
+        <div class="delta-main">SW +${swGain}%</div>
+        <div class="delta-sub">WM ${wmPct}%</div>
+      </div>
+    `;
+    root.appendChild(row);
+  }
+</script>
+</body>
+</html>

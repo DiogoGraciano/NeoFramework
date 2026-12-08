@@ -1,0 +1,505 @@
+{
+  "webman": {
+    "json": {
+      "rps": 470313.4,
+      "avg_ms": 0.552,
+      "p99_ms": 1.09,
+      "errors": 0
+    },
+    "plaintext": {
+      "rps": 470923.8,
+      "best_c": 256,
+      "avg_ms": 0.28,
+      "p99_ms": 0.57,
+      "errors": false
+    },
+    "db": {
+      "rps": 182582.9,
+      "best_c": 256,
+      "avg_ms": 1.29,
+      "p99_ms": 3.58,
+      "errors": false
+    },
+    "queries": {
+      "rps": 15245.5,
+      "best_c": 256,
+      "avg_ms": 16.79,
+      "p99_ms": 37.77,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 145006.7,
+      "best_c": 256,
+      "avg_ms": 1.76,
+      "p99_ms": 4.26,
+      "errors": false
+    },
+    "updates": {
+      "rps": 7186.0,
+      "best_c": 64,
+      "avg_ms": 8.94,
+      "p99_ms": 24.27,
+      "errors": false
+    },
+    "cached": {
+      "rps": 435612.2,
+      "best_c": 256,
+      "avg_ms": 0.32,
+      "p99_ms": 0.71,
+      "errors": false
+    }
+  },
+  "neoframework-swoole": {
+    "json": {
+      "rps": 226463.7,
+      "avg_ms": 2.14,
+      "p99_ms": 8.04,
+      "errors": 0
+    },
+    "plaintext": {
+      "rps": 219480.5,
+      "best_c": 256,
+      "avg_ms": 1.17,
+      "p99_ms": 4.63,
+      "errors": false
+    },
+    "db": {
+      "rps": 90011.7,
+      "best_c": 256,
+      "avg_ms": 3.09,
+      "p99_ms": 9.49,
+      "errors": false
+    },
+    "queries": {
+      "rps": 14291.9,
+      "best_c": 256,
+      "avg_ms": 19.33,
+      "p99_ms": 59.26,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 84105.2,
+      "best_c": 256,
+      "avg_ms": 3.48,
+      "p99_ms": 12.28,
+      "errors": false
+    },
+    "updates": {
+      "rps": 6946.6,
+      "best_c": 256,
+      "avg_ms": 39.1,
+      "p99_ms": 108.39,
+      "errors": false
+    },
+    "cached": {
+      "rps": 188795.6,
+      "best_c": 256,
+      "avg_ms": 1.39,
+      "p99_ms": 5.38,
+      "errors": false
+    }
+  },
+  "slim-frankenphp": {
+    "json": {
+      "rps": 66259.3,
+      "avg_ms": 9.01,
+      "p99_ms": 36.99,
+      "errors": 0
+    },
+    "plaintext": {
+      "rps": 62662.2,
+      "best_c": 64,
+      "avg_ms": 1.03,
+      "p99_ms": 2.77,
+      "errors": false
+    },
+    "db": {
+      "rps": 50198.7,
+      "best_c": 256,
+      "avg_ms": 5.29,
+      "p99_ms": 16.44,
+      "errors": false
+    },
+    "queries": {
+      "rps": 10434.6,
+      "best_c": 64,
+      "avg_ms": 6.11,
+      "p99_ms": 7.62,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 48713.7,
+      "best_c": 256,
+      "avg_ms": 5.46,
+      "p99_ms": 17.25,
+      "errors": false
+    },
+    "updates": {
+      "rps": 6015.4,
+      "best_c": 64,
+      "avg_ms": 10.61,
+      "p99_ms": 13.15,
+      "errors": false
+    },
+    "cached": {
+      "rps": 60121.9,
+      "best_c": 256,
+      "avg_ms": 4.63,
+      "p99_ms": 16.12,
+      "errors": false
+    }
+  },
+  "neoframework-frankenphp": {
+    "json": {
+      "rps": 62240.7,
+      "avg_ms": 9.36,
+      "p99_ms": 37.01,
+      "errors": 0
+    },
+    "plaintext": {
+      "rps": 59552.9,
+      "best_c": 256,
+      "avg_ms": 4.66,
+      "p99_ms": 16.16,
+      "errors": false
+    },
+    "db": {
+      "rps": 46525.5,
+      "best_c": 256,
+      "avg_ms": 5.7,
+      "p99_ms": 17.6,
+      "errors": false
+    },
+    "queries": {
+      "rps": 10074.5,
+      "best_c": 64,
+      "avg_ms": 6.28,
+      "p99_ms": 7.86,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 43494.6,
+      "best_c": 256,
+      "avg_ms": 6.1,
+      "p99_ms": 19.0,
+      "errors": false
+    },
+    "updates": {
+      "rps": 5915.6,
+      "best_c": 64,
+      "avg_ms": 10.79,
+      "p99_ms": 13.37,
+      "errors": false
+    },
+    "cached": {
+      "rps": 54951.8,
+      "best_c": 256,
+      "avg_ms": 5.07,
+      "p99_ms": 17.77,
+      "errors": false
+    }
+  },
+  "symfony-frankenphp": {
+    "json": {
+      "rps": 46793.5,
+      "avg_ms": 11.59,
+      "p99_ms": 38.88,
+      "errors": 0
+    },
+    "plaintext": {
+      "rps": 43801.8,
+      "best_c": 256,
+      "avg_ms": 6.2,
+      "p99_ms": 20.19,
+      "errors": false
+    },
+    "db": {
+      "rps": 35514.2,
+      "best_c": 256,
+      "avg_ms": 7.14,
+      "p99_ms": 11.97,
+      "errors": false
+    },
+    "queries": {
+      "rps": 8338.2,
+      "best_c": 64,
+      "avg_ms": 7.55,
+      "p99_ms": 9.66,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 34706.8,
+      "best_c": 256,
+      "avg_ms": 7.31,
+      "p99_ms": 11.1,
+      "errors": false
+    },
+    "updates": {
+      "rps": 5576.8,
+      "best_c": 64,
+      "avg_ms": 11.44,
+      "p99_ms": 14.47,
+      "errors": false
+    },
+    "cached": {
+      "rps": 24663.9,
+      "best_c": 256,
+      "avg_ms": 10.3,
+      "p99_ms": 20.59,
+      "errors": false
+    }
+  },
+  "neoframework-neoorm": {
+    "json": {
+      "rps": 62240.7,
+      "avg_ms": 9.36,
+      "p99_ms": 37.01,
+      "errors": 0
+    },
+    "plaintext": {
+      "rps": 59086.3,
+      "best_c": 256,
+      "avg_ms": 4.72,
+      "p99_ms": 16.49,
+      "errors": false
+    },
+    "db": {
+      "rps": 44058.3,
+      "best_c": 256,
+      "avg_ms": 5.96,
+      "p99_ms": 18.04,
+      "errors": false
+    },
+    "queries": {
+      "rps": 7877.3,
+      "best_c": 256,
+      "avg_ms": 32.2,
+      "p99_ms": 36.69,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 43721.0,
+      "best_c": 256,
+      "avg_ms": 5.99,
+      "p99_ms": 17.58,
+      "errors": false
+    },
+    "updates": {
+      "rps": 4088.7,
+      "best_c": 256,
+      "avg_ms": 61.89,
+      "p99_ms": 69.25,
+      "errors": false
+    },
+    "cached": {
+      "rps": 54737.4,
+      "best_c": 64,
+      "avg_ms": 1.16,
+      "p99_ms": 3.04,
+      "errors": false
+    }
+  },
+  "laravel-frankenphp": {
+    "json": {
+      "rps": 16612.0,
+      "avg_ms": 30.61,
+      "p99_ms": 35.76,
+      "errors": 0
+    },
+    "plaintext": {
+      "rps": 16375.8,
+      "best_c": 64,
+      "avg_ms": 3.88,
+      "p99_ms": 6.97,
+      "errors": false
+    },
+    "db": {
+      "rps": 11447.3,
+      "best_c": 64,
+      "avg_ms": 5.57,
+      "p99_ms": 7.72,
+      "errors": false
+    },
+    "queries": {
+      "rps": 2037.6,
+      "best_c": 64,
+      "avg_ms": 31.26,
+      "p99_ms": 36.55,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 10412.6,
+      "best_c": 64,
+      "avg_ms": 6.12,
+      "p99_ms": 8.25,
+      "errors": false
+    },
+    "updates": {
+      "rps": 1068.5,
+      "best_c": 64,
+      "avg_ms": 59.39,
+      "p99_ms": 70.25,
+      "errors": false
+    },
+    "cached": {
+      "rps": 15270.8,
+      "best_c": 256,
+      "avg_ms": 16.57,
+      "p99_ms": 20.15,
+      "errors": false
+    }
+  },
+  "neoframework-workerman": {
+    "json": {
+      "rps": 250014.5,
+      "best_c": 256,
+      "avg_ms": 0.88,
+      "p99_ms": 2.98,
+      "errors": false
+    },
+    "plaintext": {
+      "rps": 251336.8,
+      "best_c": 256,
+      "avg_ms": 0.87,
+      "p99_ms": 2.9,
+      "errors": false
+    },
+    "db": {
+      "rps": 96474.3,
+      "best_c": 256,
+      "avg_ms": 2.65,
+      "p99_ms": 5.93,
+      "errors": false
+    },
+    "queries": {
+      "rps": 14546.4,
+      "best_c": 256,
+      "avg_ms": 17.58,
+      "p99_ms": 40.48,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 90297.5,
+      "best_c": 256,
+      "avg_ms": 2.83,
+      "p99_ms": 6.29,
+      "errors": false
+    },
+    "updates": {
+      "rps": 6938.8,
+      "best_c": 256,
+      "avg_ms": 36.71,
+      "p99_ms": 78.57,
+      "errors": false
+    },
+    "cached": {
+      "rps": 216129.7,
+      "best_c": 256,
+      "avg_ms": 1.02,
+      "p99_ms": 3.24,
+      "errors": false
+    }
+  },
+  "codeigniter-frankenphp": {
+    "json": {
+      "rps": 7166.9,
+      "best_c": 64,
+      "avg_ms": 8.9,
+      "p99_ms": 16.26,
+      "errors": false
+    },
+    "plaintext": {
+      "rps": 7425.4,
+      "best_c": 64,
+      "avg_ms": 8.59,
+      "p99_ms": 16.19,
+      "errors": false
+    },
+    "db": {
+      "rps": 6334.0,
+      "best_c": 256,
+      "avg_ms": 39.99,
+      "p99_ms": 46.12,
+      "errors": false
+    },
+    "queries": {
+      "rps": 3912.6,
+      "best_c": 64,
+      "avg_ms": 16.29,
+      "p99_ms": 22.54,
+      "errors": false
+    },
+    "fortunes": {
+      "rps": 6524.1,
+      "best_c": 64,
+      "avg_ms": 9.78,
+      "p99_ms": 15.36,
+      "errors": false
+    },
+    "updates": {
+      "rps": 2857.4,
+      "best_c": 256,
+      "avg_ms": 88.32,
+      "p99_ms": 98.69,
+      "errors": false
+    },
+    "cached": {
+      "rps": 2821.1,
+      "best_c": 64,
+      "avg_ms": 22.58,
+      "p99_ms": 32.29,
+      "errors": false
+    }
+  },
+  "codeigniter-fpm": {
+    "json": {
+      "rps": 7660.8,
+      "best_c": 64,
+      "avg_ms": 78.28,
+      "p99_ms": 1600.0,
+      "errors": true
+    },
+    "plaintext": {
+      "rps": 7878.9,
+      "best_c": 64,
+      "avg_ms": 39.53,
+      "p99_ms": 1240.0,
+      "errors": true
+    },
+    "db": {
+      "rps": 6745.0,
+      "best_c": 64,
+      "avg_ms": 28.33,
+      "p99_ms": 1010.0,
+      "errors": true
+    },
+    "queries": {
+      "rps": 4210.2,
+      "best_c": 64,
+      "avg_ms": 32.27,
+      "p99_ms": 990.73,
+      "errors": true
+    },
+    "fortunes": {
+      "rps": 6957.2,
+      "best_c": 64,
+      "avg_ms": 42.29,
+      "p99_ms": 1180.0,
+      "errors": true
+    },
+    "updates": {
+      "rps": 2998.7,
+      "best_c": 64,
+      "avg_ms": 20.64,
+      "p99_ms": 449.07,
+      "errors": true
+    },
+    "cached": {
+      "rps": 3096.6,
+      "best_c": 64,
+      "avg_ms": 22.85,
+      "p99_ms": 615.13,
+      "errors": true
+    }
+  }
+}

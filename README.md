@@ -117,7 +117,7 @@ Edite o `composer.json` do novo projeto removendo o bloco `repositories` (usado 
 {
     "require": {
         "php": ">=8.4",
-        "neoframework/neoframework": "^2.1"
+        "neoframework/neoframework": "^2.3"
     }
 }
 ```
@@ -139,10 +139,10 @@ Medições reproduzíveis na suíte completa de **7 testes** do **TechEmpower Ro
 | Framework / Stack | JSON | Plaintext | DB (1) | Queries (20) | Fortunes | Updates (20) | Cached (20) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | **Webman 2** (Workerman · PDO) | 470.313 | 470.924 | 182.583 | 15.246 | 145.007 | 7.186 | 435.612 |
-| **NeoFramework** (`WorkermanWorker` · PDO) | **250.014** | **251.337** | **96.474** | **14.546** | **90.298** | **6.939** | **216.130** |
-| **NeoFramework** (`SwooleWorker` · PDO) | **226.464** | **219.480** | **90.012** | **14.292** | **84.105** | **6.947** | **188.796** |
+| **NeoFramework** (`WorkermanWorker` · PDO) | **372.540** | **379.939** | **118.999** | **15.202** | **110.833** | **7.077** | **327.718** |
+| **NeoFramework** (`SwooleWorker` · PDO) | **331.999** | **338.821** | **108.094** | **14.865** | **101.397** | **7.077** | **282.031** |
 | **Slim 4** (FrankenPHP · PDO) | 66.259 | 62.662 | 50.199 | 10.435 | 48.714 | 6.015 | 60.122 |
-| **NeoFramework** (`FrankenPhpWorker` · PDO) | **62.241** | **59.553** | **46.526** | **10.074** | **43.495** | **5.916** | **54.952** |
+| **NeoFramework** (`FrankenPhpWorker` · PDO) | **62.647** | **62.539** | **48.131** | **10.257** | **47.442** | **5.971** | **58.424** |
 | **NeoFramework** (`FrankenPhpWorker` · **NeoORM 2**) | **62.241** | **59.086** | **44.058** | **7.877** | **43.721** | **4.089** | **54.737** |
 | **Symfony 7.4** (FrankenPHP · PDO) | 46.794 | 43.802 | 35.514 | 8.338 | 34.707 | 5.577 | 24.664 |
 | **Laravel 13.45** (Octane FrankenPHP · Eloquent) | 16.612 | 16.376 | 11.447 | 2.038 | 10.413 | 1.068 | 15.271 |

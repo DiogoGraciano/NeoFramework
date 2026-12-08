@@ -71,9 +71,32 @@ Ele integra automaticamente o `SessionBridge` (com abertura lazy de sessão) par
 
 ## Swoole
 
-O Core inclui `NeoFramework\Core\Runtime\SwooleWorker`, e `RequestScopeContext` isola o escopo por ID de corrotina quando a extensão está ativa.
+O Core inclui `NeoFramework\Core\Runtime\SwooleWorker`, com adapter PSR-7 lazy (`SwooleServerRequest` + `SimpleUri` RFC 3986) e `RequestScopeContext` isolando o escopo por ID de corrotina quando a extensão está ativa:
 
-Por padrão, o worker opera de forma **sequencial** (`worker_num=1`, `enable_coroutine=false`) para proteger integrações que ainda utilizam `$_SESSION`, `$_COOKIE` e headers globais. Em produção, escale `worker_num` conforme o número de núcleos disponíveis. Habilite corrotinas concorrentes somente após garantir que nenhuma dependência da aplicação compartilha superglobais entre requisições.
+```php
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/vendor/autoload.php';
+
+use NeoFramework\Core\Application;
+use NeoFramework\Core\Kernel;
+use NeoFramework\Core\Runtime\SwooleWorker;
+use NeoFramework\Core\Support\ProjectRoot;
+
+ProjectRoot::set(__DIR__);
+Kernel::loadEnv();
+
+(new SwooleWorker(new Application()))->serve('0.0.0.0', 8082, [
+    'worker_num' => 16,
+    'enable_coroutine' => false,
+    'open_tcp_nodelay' => true,
+]);
+```
+
+- Por padrão, o worker opera de forma **sequencial** (`worker_num=1`, `enable_coroutine=false`) para proteger integrações que ainda utilizam `$_SESSION`, `$_COOKIE` e headers globais. Em produção, escale `worker_num` conforme o número de núcleos disponíveis. Habilite corrotinas concorrentes somente após garantir que nenhuma dependência da aplicação compartilha superglobais entre requisições.
+- `SwooleServerRequest` mantém 100% de imutabilidade PSR-7 e materializa body, headers, cookies, query, POST e uploads apenas quando acessados. Controllers que usam `$this->req()` ou type-hint `NeoFramework\Core\Request` recebem conversão transparente via `Request::fromPsr7()`.
+- Headers `Host` malformados recebem `400 Bad Request` (com suporte a IPv6 literal `[::1]:porta`), múltiplos `Set-Cookie` (controller + sessão) são preservados sem sobrescrita e `X-Forwarded-Proto` só é aceito quando o `REMOTE_ADDR` consta em `http.trusted_proxies` (`TRUSTED_PROXIES`).
 
 ## Workerman
 
@@ -107,7 +130,9 @@ php worker-workerman.php start
 ```
 
 - O `Application::boot()` é executado em `onWorkerStart` (**após o `fork()`** de cada processo filho), garantindo isolamento de conexões PDO/Redis e estado por worker.
+- Usa `WorkermanServerRequest` (PSR-7 lazy sobre `Workerman\Protocols\Http\Request` + `SimpleUri` RFC 3986), mantendo 100% de compatibilidade com middlewares PSR-15, `$this->req()` e type-hint `NeoFramework\Core\Request` (via `Request::fromPsr7()` sob demanda).
 - Assim como no FrankenPHP e no Swoole, a sessão é aberta **sob demanda (lazy)**, evitando I/O de sessão e `Set-Cookie` em APIs stateless.
+- Headers `Host` malformados retornam `400 Bad Request` (com suporte a IPv6 `[::1]:porta`), e `X-Forwarded-Proto` só é aceito quando o `REMOTE_ADDR` está em `http.trusted_proxies` (`TRUSTED_PROXIES`).
 - Em produção, publique atrás de um reverse proxy (Nginx, Caddy ou Traefik) para terminação TLS, HTTP/2 e proteção contra slow clients.
 
 Veja os números comparativos de cada runtime em [Benchmarks (TechEmpower R23)](/operations/benchmarks).
