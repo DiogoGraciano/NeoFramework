@@ -26,7 +26,6 @@ jobs:
   split:
     name: split (${{ matrix.directory }} -> ${{ matrix.repo }})
     runs-on: ubuntu-latest
-    if: ${{ inputs.package == '' || inputs.package == matrix.directory }}
 
     strategy:
       fail-fast: false
@@ -47,7 +46,7 @@ jobs:
 
     steps:
       - name: Verifica token de publicação
-        if: ${{ !inputs.dry_run }}
+        if: ${{ !inputs.dry_run && (inputs.package == '' || inputs.package == matrix.directory) }}
         env:
           SPLIT_TOKEN: ${{ secrets.MONOREPO_SPLIT_TOKEN }}
         run: |
@@ -57,11 +56,13 @@ jobs:
           fi
 
       - name: Checkout completo
+        if: ${{ inputs.package == '' || inputs.package == matrix.directory }}
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
       - name: Executa subtree split e publica no repositório read-only
+        if: ${{ inputs.package == '' || inputs.package == matrix.directory }}
         env:
           SPLIT_TOKEN: ${{ secrets.MONOREPO_SPLIT_TOKEN }}
           SPLIT_DIR: ${{ matrix.directory }}
