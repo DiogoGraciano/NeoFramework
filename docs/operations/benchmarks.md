@@ -1,3 +1,9 @@
+---
+aside: false
+sidebar: false
+pageClass: benchmarks-page
+---
+
 # Benchmarks (TechEmpower Round 23)
 
 O NeoFramework foi submetido à suíte completa de **7 testes** do [TechEmpower Framework Benchmarks (Round 23)](https://www.techempower.com/benchmarks/#section=data-r23&test=json) contra os principais frameworks **PHP** (`Webman 2`, `Hyperf 3.2`, `Slim 4`, `Symfony 7.4`, `Laravel 13`, `CodeIgniter 4`) e contra os frameworks compilados oficiais **Laravel Rust** (`laravel-rust 0.3.0`) e **Laravel Go** (`go.laravel.com v0.3.0`), executando todos no **mesmo hardware**, com **coleta simultânea de CPU (%) e memória (MiB)** diretamente via Linux `cgroup v2`.

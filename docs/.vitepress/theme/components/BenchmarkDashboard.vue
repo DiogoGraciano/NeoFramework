@@ -79,7 +79,9 @@ const activeTest = ref<TestKey>('plaintext')
 const activeMetric = ref<MetricKey>('rps')
 const activeScope = ref<ScopeKey>('all')
 const resourceMode = ref<ResourceChartMode>('memory')
+const scatterScale = ref<'linear' | 'log'>('linear')
 const hoveredId = ref<string | null>(null)
+const selectedId = ref<string>('neoframework-workerman')
 const sortKey = ref<SortKey>('plaintext')
 const sortDir = ref<'desc' | 'asc'>('desc')
 
@@ -163,9 +165,30 @@ const rankedRows = computed(() => {
 })
 
 // Scatter plot: X = Memory Peak (MiB), Y = Throughput (req/s) for activeTest
-const scatterWidth = 560
-const scatterHeight = 320
-const pad = { top: 24, right: 28, bottom: 44, left: 66 }
+const scatterWidth = 880
+const scatterHeight = 460
+const pad = { top: 28, right: 32, bottom: 54, left: 78 }
+
+interface LabelBox {
+  x1: number
+  y1: number
+  x2: number
+  y2: number
+}
+
+function boxOverlapArea(a: LabelBox, b: LabelBox, margin = 4): number {
+  const ox = Math.max(0, Math.min(a.x2 + margin, b.x2 + margin) - Math.max(a.x1 - margin, b.x1 - margin))
+  const oy = Math.max(0, Math.min(a.y2 + margin, b.y2 + margin) - Math.max(a.y1 - margin, b.y1 - margin))
+  return ox * oy
+}
+
+function pointHitsBox(px: number, py: number, r: number, box: LabelBox): boolean {
+  const nearestX = Math.max(box.x1, Math.min(px, box.x2))
+  const nearestY = Math.max(box.y1, Math.min(py, box.y2))
+  const dx = px - nearestX
+  const dy = py - nearestY
+  return dx * dx + dy * dy < r * r
+}
 
 const scatterPoints = computed(() => {
   const list = filteredEntries.value
@@ -179,28 +202,191 @@ const scatterPoints = computed(() => {
 
   const maxMem = Math.max(...list.map((p) => p.mem), 100) * 1.12
   const maxRps = Math.max(...list.map((p) => p.rps), 1000) * 1.12
+  const minRps = Math.max(1, Math.min(...list.map((p) => p.rps), 1000))
   const plotW = scatterWidth - pad.left - pad.right
   const plotH = scatterHeight - pad.top - pad.bottom
+
+  const isLog = scatterScale.value === 'log'
+  const logMin = Math.pow(10, Math.floor(Math.log10(minRps * 0.75) * 4) / 4)
+  const logMax = Math.pow(10, Math.ceil(Math.log10(maxRps * 1.15) * 4) / 4)
+  const logMinExp = Math.log10(logMin)
+  const logMaxExp = Math.log10(Math.max(logMax, logMin * 10))
+
+  function yForRps(rps: number): number {
+    if (isLog) {
+      const ratio = (Math.log10(Math.max(rps, logMin)) - logMinExp) / (logMaxExp - logMinExp)
+      return pad.top + plotH - Math.max(0, Math.min(1, ratio)) * plotH
+    }
+    return pad.top + plotH - (rps / maxRps) * plotH
+  }
+
+  const yTicks: { value: number; y: number; label: string }[] = []
+  if (isLog) {
+    const niceSteps = [
+      500, 1_000, 2_000, 5_000, 10_000, 20_000, 50_000, 100_000, 200_000, 500_000, 1_000_000,
+    ]
+    for (const v of niceSteps) {
+      if (v >= logMin * 1.02 && v <= logMax * 0.99) {
+        yTicks.push({ value: v, y: yForRps(v), label: fmtCompact(v) })
+      }
+    }
+  } else {
+    for (let i = 1; i <= 4; i++) {
+      const v = (maxRps * i) / 4
+      yTicks.push({ value: v, y: yForRps(v), label: fmtCompact(v) })
+    }
+  }
+
+  const xTicks: { value: number; x: number; label: string }[] = []
+  for (let i = 1; i <= 5; i++) {
+    const v = (maxMem * i) / 5
+    xTicks.push({
+      value: v,
+      x: pad.left + (v / maxMem) * plotW,
+      label: `${Math.round(v)} MiB`,
+    })
+  }
 
   const rawPoints = list.map((p) => ({
     ...p,
     cx: pad.left + (p.mem / maxMem) * plotW,
-    cy: pad.top + plotH - (p.rps / maxRps) * plotH,
-    labelDy: 4,
+    cy: yForRps(p.rps),
+    lx: 0,
+    ly: 0,
+    anchor: 'start' as 'start' | 'end' | 'middle',
+    leaderX: 0,
+    leaderY: 0,
+    showLeader: false,
   }))
 
-  // Simple collision avoidance for scatter point labels (sort top-to-bottom)
-  const ordered = [...rawPoints].sort((a, b) => a.cy - b.cy)
-  for (let i = 1; i < ordered.length; i++) {
-    for (let j = 0; j < i; j++) {
-      const a = ordered[j]
-      const b = ordered[i]
-      const dx = Math.abs(a.cx - b.cx)
-      const dy = Math.abs((a.cy + a.labelDy) - (b.cy + b.labelDy))
-      if (dx < 96 && dy < 13) {
-        b.labelDy += 13 - dy
+  // 2D non-overlapping label placement
+  const placedBoxes: LabelBox[] = []
+  const quadrantLabelBox: LabelBox = {
+    x1: pad.left + 8,
+    y1: pad.top + 6,
+    x2: pad.left + 218,
+    y2: pad.top + 28,
+  }
+
+  // Place Neo & top-throughput points first for cleanest anchors
+  const order = [...rawPoints].sort((a, b) => {
+    if (a.entry.isNeo !== b.entry.isNeo) return a.entry.isNeo ? -1 : 1
+    return b.rps - a.rps
+  })
+
+  const plotMinX = pad.left + 6
+  const plotMaxX = scatterWidth - pad.right - 6
+  const plotMinY = pad.top + 14
+  const plotMaxY = pad.top + plotH - 6
+
+  for (const pt of order) {
+    const w = Math.max(48, pt.entry.shortName.length * 7.1 + 8)
+    const h = 15
+
+    const candidates: { lx: number; ly: number; anchor: 'start' | 'end' | 'middle'; ring: number }[] = [
+      // Ring 0: right next to the dot
+      { lx: pt.cx + 12, ly: pt.cy + 4, anchor: 'start', ring: 0 },
+      { lx: pt.cx - 12, ly: pt.cy + 4, anchor: 'end', ring: 0 },
+      { lx: pt.cx, ly: pt.cy - 12, anchor: 'middle', ring: 0 },
+      { lx: pt.cx + 10, ly: pt.cy - 10, anchor: 'start', ring: 0 },
+      { lx: pt.cx - 10, ly: pt.cy - 10, anchor: 'end', ring: 0 },
+      { lx: pt.cx + 10, ly: pt.cy + 18, anchor: 'start', ring: 0 },
+      { lx: pt.cx - 10, ly: pt.cy + 18, anchor: 'end', ring: 0 },
+      { lx: pt.cx, ly: pt.cy + 21, anchor: 'middle', ring: 0 },
+      // Ring 1: medium offset (uses crisp leader line)
+      { lx: pt.cx + 28, ly: pt.cy - 18, anchor: 'start', ring: 1 },
+      { lx: pt.cx - 28, ly: pt.cy - 18, anchor: 'end', ring: 1 },
+      { lx: pt.cx + 28, ly: pt.cy + 24, anchor: 'start', ring: 1 },
+      { lx: pt.cx - 28, ly: pt.cy + 24, anchor: 'end', ring: 1 },
+      { lx: pt.cx + 34, ly: pt.cy + 4, anchor: 'start', ring: 1 },
+      { lx: pt.cx - 34, ly: pt.cy + 4, anchor: 'end', ring: 1 },
+      { lx: pt.cx, ly: pt.cy - 30, anchor: 'middle', ring: 1 },
+      { lx: pt.cx, ly: pt.cy + 36, anchor: 'middle', ring: 1 },
+      // Ring 2: wider fan-out for dense bottom-right clusters
+      { lx: pt.cx + 52, ly: pt.cy - 32, anchor: 'start', ring: 2 },
+      { lx: pt.cx - 52, ly: pt.cy - 32, anchor: 'end', ring: 2 },
+      { lx: pt.cx + 52, ly: pt.cy + 32, anchor: 'start', ring: 2 },
+      { lx: pt.cx - 52, ly: pt.cy + 32, anchor: 'end', ring: 2 },
+      { lx: pt.cx + 24, ly: pt.cy - 44, anchor: 'start', ring: 2 },
+      { lx: pt.cx - 24, ly: pt.cy - 44, anchor: 'end', ring: 2 },
+      { lx: pt.cx + 68, ly: pt.cy - 14, anchor: 'start', ring: 2 },
+      { lx: pt.cx - 68, ly: pt.cy - 14, anchor: 'end', ring: 2 },
+      { lx: pt.cx + 68, ly: pt.cy + 18, anchor: 'start', ring: 2 },
+      { lx: pt.cx - 68, ly: pt.cy + 18, anchor: 'end', ring: 2 },
+      { lx: pt.cx + 42, ly: pt.cy - 56, anchor: 'start', ring: 2 },
+      { lx: pt.cx - 42, ly: pt.cy - 56, anchor: 'end', ring: 2 },
+    ]
+
+    let bestScore = Infinity
+    let bestCand = candidates[0]
+    let bestBox: LabelBox = { x1: 0, y1: 0, x2: 0, y2: 0 }
+
+    for (const c of candidates) {
+      let x1: number
+      let x2: number
+      if (c.anchor === 'start') {
+        x1 = c.lx
+        x2 = c.lx + w
+      } else if (c.anchor === 'end') {
+        x1 = c.lx - w
+        x2 = c.lx
+      } else {
+        x1 = c.lx - w / 2
+        x2 = c.lx + w / 2
+      }
+      const y1 = c.ly - h + 3
+      const y2 = c.ly + 3
+      const box: LabelBox = { x1, y1, x2, y2 }
+
+      let score = c.ring * 18
+
+      // Keep strictly inside plot bounds
+      if (x1 < plotMinX) score += 20000 + (plotMinX - x1) * 50
+      if (x2 > plotMaxX) score += 20000 + (x2 - plotMaxX) * 50
+      if (y1 < plotMinY - 8) score += 20000 + (plotMinY - 8 - y1) * 50
+      if (y2 > plotMaxY) score += 20000 + (y2 - plotMaxY) * 50
+
+      // Avoid previously placed labels
+      for (const pb of placedBoxes) {
+        const overlap = boxOverlapArea(box, pb, 4)
+        if (overlap > 0) score += 6000 + overlap * 4
+      }
+
+      // Avoid covering any scatter dots
+      for (const other of rawPoints) {
+        if (pointHitsBox(other.cx, other.cy, 11, box)) {
+          score += 1800
+        }
+      }
+
+      // Avoid quadrant header text
+      const qOverlap = boxOverlapArea(box, quadrantLabelBox, 3)
+      if (qOverlap > 0) score += 160 + qOverlap
+
+      // Mild preference for shorter distance to dot
+      const midX = (x1 + x2) / 2
+      const midY = (y1 + y2) / 2
+      score += Math.hypot(midX - pt.cx, midY - pt.cy) * 0.15
+
+      if (score < bestScore) {
+        bestScore = score
+        bestCand = c
+        bestBox = box
       }
     }
+
+    placedBoxes.push(bestBox)
+    pt.lx = bestCand.lx
+    pt.ly = bestCand.ly
+    pt.anchor = bestCand.anchor
+
+    // Nearest point on label box edge for crisp leader line
+    const nearestX = Math.max(bestBox.x1 - 3, Math.min(pt.cx, bestBox.x2 + 3))
+    const nearestY = Math.max(bestBox.y1, Math.min(pt.cy, bestBox.y2))
+    const distToBox = Math.hypot(nearestX - pt.cx, nearestY - pt.cy)
+    pt.showLeader = distToBox > 14
+    pt.leaderX = nearestX
+    pt.leaderY = nearestY
   }
 
   return {
@@ -208,16 +394,60 @@ const scatterPoints = computed(() => {
     maxRps,
     plotW,
     plotH,
+    yTicks,
+    xTicks,
     points: rawPoints,
   }
 })
 
 const inspectedEntry = computed(() => {
-  if (hoveredId.value && byId.value[hoveredId.value]) {
-    return byId.value[hoveredId.value]
+  const activeId = hoveredId.value ?? selectedId.value
+  if (activeId && byId.value[activeId]) {
+    return byId.value[activeId]
   }
   return byId.value['neoframework-workerman'] ?? entries[0]
 })
+
+const inspectedPoint = computed(() => {
+  if (!hoveredId.value) return null
+  return scatterPoints.value.points.find((p) => p.entry.id === hoveredId.value) ?? null
+})
+
+const inspectedMeta = computed(() => {
+  const e = inspectedEntry.value
+  if (!e) return null
+  const t = e.tests[activeTest.value]
+  const rps = t?.rps ?? 0
+  const mem = t?.mem_peak_mib ?? e.resources.mem_peak_mib ?? 0
+  const cpu = t?.cpu_avg_pct ?? e.resources.cpu_avg_pct ?? 0
+
+  const allRps = filteredEntries.value
+    .map((x) => ({ id: x.id, rps: x.tests[activeTest.value]?.rps ?? 0 }))
+    .filter((x) => x.rps > 0)
+    .sort((a, b) => b.rps - a.rps)
+
+  const rankIdx = allRps.findIndex((x) => x.id === e.id)
+  const bestRps = allRps[0]?.rps ?? 1
+
+  return {
+    rank: rankIdx >= 0 ? rankIdx + 1 : null,
+    total: allRps.length,
+    pctOfLeader: bestRps > 0 ? (rps / bestRps) * 100 : 0,
+    rpsPerMib: mem > 0 ? rps / mem : 0,
+    rpsPerVcpu: cpu > 0 ? rps / (cpu / 100) : 0,
+    testMemPeak: mem,
+    testCpuAvg: cpu,
+  }
+})
+
+function selectEntry(id: string) {
+  selectedId.value = id
+}
+
+function hoverEntry(id: string) {
+  hoveredId.value = id
+  selectedId.value = id
+}
 
 const resourceRows = computed(() => {
   const list = [...filteredEntries.value]
@@ -443,7 +673,7 @@ function langClass(lang: string): string {
           :key="row.entry.id"
           class="bar-row"
           :class="{ 'is-neo': row.entry.isNeo }"
-          @mouseenter="hoveredId = row.entry.id"
+          @mouseenter="selectEntry(row.entry.id)"
         >
           <div class="bar-meta">
             <span class="bar-rank">#{{ row.rank }}</span>
@@ -487,76 +717,94 @@ function langClass(lang: string): string {
       </div>
     </section>
 
-    <!-- Visual Analytics Grid: Scatter + Resource Profile -->
-    <div class="analytics-grid">
-      <!-- Scatter Quadrant: Throughput vs Memory -->
-      <section class="panel">
-        <div class="panel-header compact">
-          <div>
-            <h3 class="panel-title">Eficiência: Throughput × Memória Pico</h3>
-            <p class="panel-desc">Teste <strong>{{ activeTestMeta.label }}</strong> · Topo-esquerda = mais rápido usando menos RAM</p>
-          </div>
+    <!-- Full-Width Scatter Quadrant: Throughput vs Memory -->
+    <section class="panel scatter-panel">
+      <div class="panel-header compact">
+        <div>
+          <h3 class="panel-title">Eficiência: Throughput × Memória Pico</h3>
+          <p class="panel-desc">Teste <strong>{{ activeTestMeta.label }}</strong> · Topo-esquerda = mais rápido usando menos RAM</p>
         </div>
+        <div class="scope-pills">
+          <button
+            type="button"
+            class="chip"
+            :class="{ active: scatterScale === 'linear' }"
+            @click="scatterScale = 'linear'"
+          >
+            Escala Linear
+          </button>
+          <button
+            type="button"
+            class="chip"
+            :class="{ active: scatterScale === 'log' }"
+            @click="scatterScale = 'log'"
+          >
+            Escala Log (Y)
+          </button>
+        </div>
+      </div>
 
+      <div class="scatter-layout">
         <div class="scatter-wrap">
           <svg
             :viewBox="`0 0 ${scatterWidth} ${scatterHeight}`"
             class="scatter-svg"
             role="img"
             aria-label="Gráfico de dispersão Throughput versus Memória Pico em MiB"
+            @mouseleave="hoveredId = null"
           >
             <!-- Quadrant highlight (top-left = sweet spot) -->
             <rect
               :x="pad.left"
               :y="pad.top"
-              :width="scatterPoints.plotW * 0.45"
-              :height="scatterPoints.plotH * 0.5"
+              :width="scatterPoints.plotW * 0.44"
+              :height="scatterPoints.plotH * 0.46"
               class="quadrant-sweet"
-              rx="6"
+              rx="8"
             />
             <text
-              :x="pad.left + 10"
-              :y="pad.top + 18"
+              :x="pad.left + 12"
+              :y="pad.top + 22"
               class="quadrant-label"
             >
               Alta performance · Baixa RAM
             </text>
 
             <!-- Horizontal gridlines -->
-            <g v-for="i in 4" :key="`h-${i}`">
+            <g v-for="tick in scatterPoints.yTicks" :key="`h-${tick.value}`">
               <line
                 :x1="pad.left"
                 :x2="scatterWidth - pad.right"
-                :y1="pad.top + (scatterPoints.plotH * i) / 4"
-                :y2="pad.top + (scatterPoints.plotH * i) / 4"
+                :y1="tick.y"
+                :y2="tick.y"
                 class="grid-line"
               />
               <text
-                :x="pad.left - 8"
-                :y="pad.top + (scatterPoints.plotH * (4 - i)) / 4 + 4"
+                :x="pad.left - 10"
+                :y="tick.y + 4"
                 text-anchor="end"
                 class="axis-tick"
               >
-                {{ fmtCompact((scatterPoints.maxRps * i) / 4) }}
+                {{ tick.label }}
               </text>
             </g>
 
             <!-- Vertical gridlines -->
-            <g v-for="i in 4" :key="`v-${i}`">
+            <g v-for="tick in scatterPoints.xTicks" :key="`v-${tick.value}`">
               <line
-                :x1="pad.left + (scatterPoints.plotW * i) / 4"
-                :x2="pad.left + (scatterPoints.plotW * i) / 4"
+                :x1="tick.x"
+                :x2="tick.x"
                 :y1="pad.top"
                 :y2="pad.top + scatterPoints.plotH"
                 class="grid-line"
               />
               <text
-                :x="pad.left + (scatterPoints.plotW * i) / 4"
-                :y="scatterHeight - 20"
+                :x="tick.x"
+                :y="scatterHeight - 24"
                 text-anchor="middle"
                 class="axis-tick"
               >
-                {{ Math.round((scatterPoints.maxMem * i) / 4) }} MiB
+                {{ tick.label }}
               </text>
             </g>
 
@@ -578,43 +826,93 @@ function langClass(lang: string): string {
 
             <text
               :x="pad.left + scatterPoints.plotW / 2"
-              :y="scatterHeight - 4"
+              :y="scatterHeight - 6"
               text-anchor="middle"
               class="axis-title"
             >
               Memória Pico sob Carga (MiB) — menor é mais leve →
             </text>
 
-            <!-- Points -->
+            <text
+              :x="18"
+              :y="pad.top + scatterPoints.plotH / 2"
+              :transform="`rotate(-90 18 ${pad.top + scatterPoints.plotH / 2})`"
+              text-anchor="middle"
+              class="axis-title"
+            >
+              Throughput (req/s){{ scatterScale === 'log' ? ' · escala log' : '' }}
+            </text>
+
+            <!-- Hover Crosshairs -->
+            <g v-if="inspectedPoint" class="crosshair-group">
+              <line
+                :x1="pad.left"
+                :x2="inspectedPoint.cx"
+                :y1="inspectedPoint.cy"
+                :y2="inspectedPoint.cy"
+                class="crosshair-line"
+              />
+              <line
+                :x1="inspectedPoint.cx"
+                :x2="inspectedPoint.cx"
+                :y1="inspectedPoint.cy"
+                :y2="pad.top + scatterPoints.plotH"
+                class="crosshair-line"
+              />
+            </g>
+
+            <!-- Leader lines (rendered behind dots & labels) -->
+            <g class="leaders-layer">
+              <line
+                v-for="pt in scatterPoints.points"
+                v-show="pt.showLeader"
+                :key="`leader-${pt.entry.id}`"
+                :x1="pt.cx"
+                :y1="pt.cy"
+                :x2="pt.leaderX"
+                :y2="pt.leaderY"
+                class="leader-line"
+                :class="{
+                  'leader-active': hoveredId === pt.entry.id || selectedId === pt.entry.id,
+                  'leader-dim': hoveredId != null && hoveredId !== pt.entry.id,
+                }"
+              />
+            </g>
+
+            <!-- Points & Labels -->
             <g
               v-for="pt in scatterPoints.points"
               :key="pt.entry.id"
               class="scatter-point"
-              @mouseenter="hoveredId = pt.entry.id"
-              @click="hoveredId = pt.entry.id"
+              :class="{
+                'is-dimmed': hoveredId != null && hoveredId !== pt.entry.id,
+                'is-focused': hoveredId === pt.entry.id || selectedId === pt.entry.id,
+              }"
+              @mouseenter="hoverEntry(pt.entry.id)"
+              @click="selectEntry(pt.entry.id)"
             >
               <circle
-                v-if="pt.entry.isNeo || hoveredId === pt.entry.id"
+                v-if="pt.entry.isNeo || hoveredId === pt.entry.id || selectedId === pt.entry.id"
                 :cx="pt.cx"
                 :cy="pt.cy"
-                :r="hoveredId === pt.entry.id ? 13 : 10"
+                :r="hoveredId === pt.entry.id ? 16 : selectedId === pt.entry.id ? 14 : 11"
                 :fill="pt.entry.color"
-                fill-opacity="0.22"
+                :fill-opacity="hoveredId === pt.entry.id || selectedId === pt.entry.id ? 0.28 : 0.18"
               />
               <circle
                 :cx="pt.cx"
                 :cy="pt.cy"
-                :r="pt.entry.isNeo ? 6.5 : 5.5"
+                :r="hoveredId === pt.entry.id || selectedId === pt.entry.id ? 7.5 : pt.entry.isNeo ? 7 : 6"
                 :fill="pt.entry.color"
                 stroke="var(--vp-c-bg-elv)"
                 stroke-width="2"
               />
               <text
-                :x="pt.cx + (pt.cx > scatterWidth - 130 ? -9 : 9)"
-                :y="pt.cy + pt.labelDy"
-                :text-anchor="pt.cx > scatterWidth - 130 ? 'end' : 'start'"
+                :x="pt.lx"
+                :y="pt.ly"
+                :text-anchor="pt.anchor"
                 class="point-label"
-                :class="{ 'point-label-neo': pt.entry.isNeo || hoveredId === pt.entry.id }"
+                :class="{ 'point-label-neo': pt.entry.isNeo || hoveredId === pt.entry.id || selectedId === pt.entry.id }"
               >
                 {{ pt.entry.shortName }}
               </text>
@@ -622,117 +920,138 @@ function langClass(lang: string): string {
           </svg>
         </div>
 
-        <!-- Live Telemetry Inspector -->
-        <div v-if="inspectedEntry" class="inspector-box">
+        <!-- Live Telemetry Inspector Sidebar -->
+        <aside v-if="inspectedEntry && inspectedMeta" class="inspector-box">
           <div class="inspector-head">
-            <span class="dot" :style="{ background: inspectedEntry.color }" />
-            <strong>{{ inspectedEntry.name }}</strong>
-            <span class="lang-pill" :class="langClass(inspectedEntry.language)">{{ inspectedEntry.language }}</span>
+            <div class="inspector-title-row">
+              <span class="dot" :style="{ background: inspectedEntry.color }" />
+              <strong>{{ inspectedEntry.name }}</strong>
+            </div>
+            <div class="inspector-badges">
+              <span class="lang-pill" :class="langClass(inspectedEntry.language)">{{ inspectedEntry.language }}</span>
+              <span v-if="inspectedMeta.rank != null" class="rank-pill">
+                #{{ inspectedMeta.rank }} de {{ inspectedMeta.total }} · {{ inspectedMeta.pctOfLeader.toFixed(1) }}% do líder
+              </span>
+            </div>
+            <div class="inspector-runtime">{{ inspectedEntry.runtime }}</div>
           </div>
+
           <div class="inspector-stats">
-            <div>
+            <div class="stat-tile">
               <span>{{ activeTestMeta.label }}</span>
               <strong>{{ fmtInt(inspectedEntry.tests[activeTest]?.rps) }} req/s</strong>
             </div>
-            <div>
-              <span>p99</span>
+            <div class="stat-tile">
+              <span>Latência p99</span>
               <strong>{{ inspectedEntry.tests[activeTest]?.latency_p99_ms?.toFixed(2) ?? '—' }} ms</strong>
             </div>
-            <div>
-              <span>RAM Idle / Pico</span>
+            <div class="stat-tile">
+              <span>RAM Pico ({{ activeTestMeta.label }})</span>
+              <strong>{{ inspectedMeta.testMemPeak.toFixed(1) }} MiB</strong>
+            </div>
+            <div class="stat-tile">
+              <span>RAM Idle / Pico Geral</span>
               <strong>{{ inspectedEntry.resources.mem_idle_mib?.toFixed(0) ?? '—' }} / {{ inspectedEntry.resources.mem_peak_mib?.toFixed(0) ?? '—' }} MiB</strong>
             </div>
-            <div>
+            <div class="stat-tile">
               <span>CPU Médio / Pico</span>
               <strong>{{ inspectedEntry.resources.cpu_avg_pct?.toFixed(0) ?? '—' }}% / {{ inspectedEntry.resources.cpu_peak_pct?.toFixed(0) ?? '—' }}%</strong>
             </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Resource Profile: Memory & CPU Dual Bars -->
-      <section class="panel">
-        <div class="panel-header compact">
-          <div>
-            <h3 class="panel-title">Consumo de CPU &amp; Memória</h3>
-            <p class="panel-desc">Medido via Linux cgroup v2 (100% = 1 vCPU · host 16 threads = 1600%)</p>
-          </div>
-          <div class="scope-pills">
-            <button
-              type="button"
-              class="chip"
-              :class="{ active: resourceMode === 'memory' }"
-              @click="resourceMode = 'memory'"
-            >
-              Memória (MiB)
-            </button>
-            <button
-              type="button"
-              class="chip"
-              :class="{ active: resourceMode === 'cpu' }"
-              @click="resourceMode = 'cpu'"
-            >
-              CPU (%)
-            </button>
-          </div>
-        </div>
-
-        <div class="legend-row">
-          <template v-if="resourceMode === 'memory'">
-            <span class="legend-item"><i class="swatch swatch-idle" /> RAM Idle (após warmup)</span>
-            <span class="legend-item"><i class="swatch swatch-peak" /> RAM Pico (sob carga wrk)</span>
-          </template>
-          <template v-else>
-            <span class="legend-item"><i class="swatch swatch-http" /> CPU Médio HTTP (Plaintext/JSON)</span>
-            <span class="legend-item"><i class="swatch swatch-db" /> CPU Médio Banco (PostgreSQL 17)</span>
-          </template>
-        </div>
-
-        <div class="res-list">
-          <div
-            v-for="r in resourceRows"
-            :key="r.entry.id"
-            class="res-row"
-            :class="{ 'is-neo': r.entry.isNeo }"
-            @mouseenter="hoveredId = r.entry.id"
-          >
-            <div class="res-label">
-              <span class="res-name">{{ r.entry.shortName }}</span>
-              <span class="res-val">
-                <template v-if="resourceMode === 'memory'">
-                  {{ r.secondary.toFixed(0) }} → <strong>{{ r.primary.toFixed(0) }} MiB</strong>
-                </template>
-                <template v-else>
-                  <strong>{{ r.primary.toFixed(0) }}%</strong> / {{ r.secondary.toFixed(0) }}%
-                </template>
-              </span>
+            <div class="stat-tile">
+              <span>Eficiência de RAM</span>
+              <strong>{{ fmtInt(inspectedMeta.rpsPerMib) }} req/s·MiB</strong>
             </div>
+          </div>
 
-            <div v-if="resourceMode === 'memory'" class="dual-track">
+          <p class="inspector-hint">
+            Passe o mouse ou clique em qualquer ponto para comparar os detalhes de cada stack.
+          </p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Full-Width Resource Profile: Memory & CPU Dual Bars -->
+    <section class="panel">
+      <div class="panel-header compact">
+        <div>
+          <h3 class="panel-title">Consumo de CPU &amp; Memória</h3>
+          <p class="panel-desc">Medido via Linux cgroup v2 (100% = 1 vCPU · host 16 threads = 1600%)</p>
+        </div>
+        <div class="scope-pills">
+          <button
+            type="button"
+            class="chip"
+            :class="{ active: resourceMode === 'memory' }"
+            @click="resourceMode = 'memory'"
+          >
+            Memória (MiB)
+          </button>
+          <button
+            type="button"
+            class="chip"
+            :class="{ active: resourceMode === 'cpu' }"
+            @click="resourceMode = 'cpu'"
+          >
+            CPU (%)
+          </button>
+        </div>
+      </div>
+
+      <div class="legend-row">
+        <template v-if="resourceMode === 'memory'">
+          <span class="legend-item"><i class="swatch swatch-idle" /> RAM Idle (após warmup)</span>
+          <span class="legend-item"><i class="swatch swatch-peak" /> RAM Pico (sob carga wrk)</span>
+        </template>
+        <template v-else>
+          <span class="legend-item"><i class="swatch swatch-http" /> CPU Médio HTTP (Plaintext/JSON)</span>
+          <span class="legend-item"><i class="swatch swatch-db" /> CPU Médio Banco (PostgreSQL 17)</span>
+        </template>
+      </div>
+
+      <div class="res-list">
+        <div
+          v-for="r in resourceRows"
+          :key="r.entry.id"
+          class="res-row"
+          :class="{ 'is-neo': r.entry.isNeo, 'is-selected': selectedId === r.entry.id }"
+          @mouseenter="selectEntry(r.entry.id)"
+        >
+          <div class="res-label">
+            <span class="res-name">{{ r.entry.shortName }}</span>
+            <span class="res-val">
+              <template v-if="resourceMode === 'memory'">
+                {{ r.secondary.toFixed(0) }} → <strong>{{ r.primary.toFixed(0) }} MiB</strong>
+              </template>
+              <template v-else>
+                <strong>{{ r.primary.toFixed(0) }}%</strong> / {{ r.secondary.toFixed(0) }}%
+              </template>
+            </span>
+          </div>
+
+          <div v-if="resourceMode === 'memory'" class="dual-track">
+            <div
+              class="dual-peak"
+              :style="{ width: `${r.primaryPct}%`, background: r.entry.isNeo ? '#38bdf8' : r.entry.color }"
+            />
+            <div class="dual-idle" :style="{ width: `${r.secondaryPct}%` }" />
+          </div>
+          <div v-else class="stacked-tracks">
+            <div class="mini-track">
               <div
-                class="dual-peak"
+                class="mini-fill"
                 :style="{ width: `${r.primaryPct}%`, background: r.entry.isNeo ? '#38bdf8' : r.entry.color }"
               />
-              <div class="dual-idle" :style="{ width: `${r.secondaryPct}%` }" />
             </div>
-            <div v-else class="stacked-tracks">
-              <div class="mini-track">
-                <div
-                  class="mini-fill"
-                  :style="{ width: `${r.primaryPct}%`, background: r.entry.isNeo ? '#38bdf8' : r.entry.color }"
-                />
-              </div>
-              <div class="mini-track">
-                <div
-                  class="mini-fill mini-fill-db"
-                  :style="{ width: `${r.secondaryPct}%` }"
-                />
-              </div>
+            <div class="mini-track">
+              <div
+                class="mini-fill mini-fill-db"
+                :style="{ width: `${r.secondaryPct}%` }"
+              />
             </div>
           </div>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
 
     <!-- Full Sortable Matrix Table -->
     <section class="panel">
@@ -982,10 +1301,10 @@ function langClass(lang: string): string {
 
 .bar-row {
   display: grid;
-  grid-template-columns: minmax(210px, 240px) 1fr 122px;
+  grid-template-columns: minmax(230px, 290px) 1fr 140px;
   align-items: center;
-  gap: 14px;
-  padding: 9px 12px;
+  gap: 18px;
+  padding: 10px 14px;
   border-radius: 10px;
   border: 1px solid transparent;
   background: color-mix(in srgb, var(--vp-c-bg-alt) 55%, transparent);
@@ -1104,16 +1423,22 @@ function langClass(lang: string): string {
   color: var(--vp-c-text-2);
 }
 
-/* Two-Column Visual Analytics */
-.analytics-grid {
+/* Full-Width Scatter Panel & Inspector Layout */
+.scatter-layout {
   display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: 20px;
+  align-items: stretch;
 }
 
 .scatter-wrap {
   width: 100%;
+  min-width: 0;
   overflow: hidden;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--vp-c-bg-alt) 48%, transparent);
+  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 75%, transparent);
+  padding: 8px 10px 4px;
 }
 
 .scatter-svg {
@@ -1127,9 +1452,13 @@ function langClass(lang: string): string {
 }
 
 .quadrant-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 700;
   fill: var(--vp-c-brand-2);
+}
+
+.dark .quadrant-label {
+  fill: var(--vp-c-brand-1);
 }
 
 .grid-line {
@@ -1140,30 +1469,66 @@ function langClass(lang: string): string {
 
 .axis-line {
   stroke: var(--vp-c-text-2);
-  stroke-opacity: 0.4;
-  stroke-width: 1.2;
+  stroke-opacity: 0.45;
+  stroke-width: 1.3;
 }
 
 .axis-tick {
   font-family: var(--vp-font-family-mono);
-  font-size: 10px;
+  font-size: 11.5px;
   fill: var(--vp-c-text-2);
 }
 
 .axis-title {
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   fill: var(--vp-c-text-2);
+}
+
+.crosshair-line {
+  stroke: var(--vp-c-brand-1);
+  stroke-opacity: 0.55;
+  stroke-width: 1.25;
+  stroke-dasharray: 4 4;
+  pointer-events: none;
+}
+
+.leader-line {
+  stroke: var(--vp-c-text-2);
+  stroke-opacity: 0.4;
+  stroke-width: 1;
+  pointer-events: none;
+  transition: opacity 0.16s ease, stroke 0.16s ease;
+}
+
+.leader-line.leader-active {
+  stroke: var(--vp-c-brand-1);
+  stroke-opacity: 0.85;
+  stroke-width: 1.4;
+}
+
+.leader-line.leader-dim {
+  opacity: 0.2;
 }
 
 .scatter-point {
   cursor: pointer;
+  transition: opacity 0.16s ease;
+}
+
+.scatter-point.is-dimmed {
+  opacity: 0.32;
 }
 
 .point-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   fill: var(--vp-c-text-2);
+  paint-order: stroke;
+  stroke: var(--vp-c-bg-elv);
+  stroke-width: 3.5px;
+  stroke-linejoin: round;
+  transition: fill 0.15s ease;
 }
 
 .point-label-neo {
@@ -1172,39 +1537,91 @@ function langClass(lang: string): string {
 }
 
 .inspector-box {
-  margin-top: 10px;
-  padding: 10px 12px;
-  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 12px;
   background: var(--vp-c-bg-alt);
   border: 1px solid var(--vp-c-divider);
 }
 
 .inspector-head {
   display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inspector-title-row {
+  display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.84rem;
-  margin-bottom: 8px;
+  font-size: 0.96rem;
+  color: var(--vp-c-text-1);
+}
+
+.inspector-badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.rank-pill {
+  font-family: var(--vp-font-family-mono);
+  font-size: 0.67rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--vp-c-brand-1) 14%, transparent);
+  color: var(--vp-c-brand-2);
+}
+
+.dark .rank-pill {
+  color: var(--vp-c-brand-1);
+}
+
+.inspector-runtime {
+  font-size: 0.75rem;
+  color: var(--vp-c-text-2);
+  line-height: 1.4;
 }
 
 .inspector-stats {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 8px;
-  font-size: 0.72rem;
-  color: var(--vp-c-text-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
 }
 
-.inspector-stats div {
+.stat-tile {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  background: var(--vp-c-bg-elv);
+  border: 1px solid color-mix(in srgb, var(--vp-c-divider) 80%, transparent);
 }
 
-.inspector-stats strong {
+.stat-tile span {
+  font-size: 0.69rem;
+  color: var(--vp-c-text-2);
+  line-height: 1.25;
+}
+
+.stat-tile strong {
   font-family: var(--vp-font-family-mono);
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   color: var(--vp-c-text-1);
+  white-space: nowrap;
+}
+
+.inspector-hint {
+  margin: 0 !important;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--vp-c-text-2);
 }
 
 .dot {
@@ -1220,8 +1637,8 @@ function langClass(lang: string): string {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
-  margin-bottom: 12px;
-  font-size: 0.74rem;
+  margin-bottom: 14px;
+  font-size: 0.76rem;
   color: var(--vp-c-text-2);
 }
 
@@ -1244,21 +1661,30 @@ function langClass(lang: string): string {
 .swatch-db { background: #a855f7; }
 
 .res-list {
-  display: flex;
-  flex-direction: column;
-  gap: 9px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
 }
 
 .res-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 5px 8px;
-  border-radius: 8px;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: color-mix(in srgb, var(--vp-c-bg-alt) 45%, transparent);
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.res-row:hover,
+.res-row.is-selected {
+  border-color: var(--vp-c-divider);
 }
 
 .res-row.is-neo {
-  background: color-mix(in srgb, var(--vp-c-brand-1) 9%, transparent);
+  background: color-mix(in srgb, var(--vp-c-brand-1) 10%, var(--vp-c-bg-alt));
+  border-color: color-mix(in srgb, var(--vp-c-brand-1) 30%, transparent);
 }
 
 .res-label {
@@ -1411,9 +1837,14 @@ function langClass(lang: string): string {
   color: var(--vp-c-brand-1);
 }
 
-@media (max-width: 1024px) {
+@media (max-width: 1080px) {
+  .scatter-layout { grid-template-columns: 1fr; }
+  .inspector-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 900px) {
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .analytics-grid { grid-template-columns: 1fr; }
+  .res-list { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 720px) {

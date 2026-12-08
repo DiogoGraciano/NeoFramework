@@ -65,3 +65,33 @@
 .vp-doc .custom-block { border-radius: 10px; }
 
 @media (max-width: 960px) { .VPHomeHero .image-container { display: none; } }
+
+/* Full-width layout for Benchmarks dashboard page */
+.benchmarks-page .VPDoc {
+  padding: 28px 20px 88px;
+}
+
+.benchmarks-page .VPDoc .container,
+.benchmarks-page .VPDoc:not(.has-sidebar) .container,
+.benchmarks-page .VPDoc .content,
+.benchmarks-page .VPDoc:not(.has-sidebar) .content,
+.benchmarks-page .VPDoc .content-container {
+  max-width: 1380px !important;
+  width: 100%;
+}
+
+.benchmarks-page .VPDoc .content {
+  padding: 0 0 88px;
+}
+
+@media (min-width: 768px) {
+  .benchmarks-page .VPDoc {
+    padding: 36px 32px 96px;
+  }
+}
+
+@media (min-width: 1280px) {
+  .benchmarks-page .VPDoc {
+    padding: 40px 40px 96px;
+  }
+}

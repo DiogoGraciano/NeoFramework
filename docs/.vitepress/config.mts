@@ -24,7 +24,8 @@ export default defineConfig({
       { text: 'Referência', link: '/reference/routing', activeMatch: '^/reference/' },
       { text: 'NeoORM', link: '/orm/', activeMatch: '^/orm/' },
       { text: 'Módulos', link: '/modules/', activeMatch: '^/modules/' },
-      { text: 'Operação', link: '/operations/events', activeMatch: '^/operations/' },
+      { text: 'Operação', link: '/operations/events', activeMatch: '^/operations/(?!benchmarks)' },
+      { text: 'Benchmarks', link: '/operations/benchmarks', activeMatch: '^/operations/benchmarks' },
     ],
     sidebar: [
       {
