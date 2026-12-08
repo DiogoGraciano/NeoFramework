@@ -13,7 +13,10 @@ WARMUP="${WRK_WARMUP:-2s}"
 CONCURRENCIES=(${WRK_CONCURRENCIES:-64 256})
 
 ALL_TARGETS=(
+  "laravel-rust"
+  "laravel-go"
   "webman"
+  "hyperf"
   "neoframework-workerman"
   "neoframework-swoole"
   "neoframework-frankenphp"
@@ -100,6 +103,15 @@ build_target() {
       ;;
     webman)
       docker build -q -t full-webman:latest -f "$FULL_DIR/webman/Dockerfile" "$BENCH_ROOT"
+      ;;
+    hyperf)
+      docker build -q -t full-hyperf:latest -f "$FULL_DIR/hyperf/Dockerfile" "$BENCH_ROOT"
+      ;;
+    laravel-go)
+      docker build -q -t full-laravel-go:latest -f "$FULL_DIR/laravel-go/Dockerfile" "$BENCH_ROOT"
+      ;;
+    laravel-rust)
+      docker build -q -t full-laravel-rust:latest -f "$FULL_DIR/laravel-rust/Dockerfile" "$BENCH_ROOT"
       ;;
     slim-frankenphp)
       docker build -q -t full-slim-frankenphp:latest -f "$FULL_DIR/slim/Dockerfile" "$BENCH_ROOT"
@@ -195,6 +207,9 @@ run_target() {
   validate_all_endpoints "$name"
 
   : > "$out_file"
+  sleep 1
+  python3 "$FULL_DIR/sample-stats.py" "$container" --once | tee -a "$out_file"
+
   for entry in "${TESTS[@]}"; do
     local tname="${entry%%|*}"
     local tpath="${entry#*|}"
@@ -202,10 +217,20 @@ run_target() {
     docker run --rm --network host --ulimit nofile=65535:65535 bench-wrk:latest -t"$THREADS" -c64 -d"$WARMUP" "http://127.0.0.1:8080$tpath" >/dev/null
 
     for c in "${CONCURRENCIES[@]}"; do
+      local stats_tmp
+      stats_tmp="$(mktemp)"
+      python3 "$FULL_DIR/sample-stats.py" "$container" --test "$tname" --concurrency "$c" > "$stats_tmp" 2>/dev/null &
+      local stats_pid=$!
+
       {
         echo "=== TEST $tname CONCURRENCY $c ==="
         docker run --rm --network host --ulimit nofile=65535:65535 bench-wrk:latest -t"$THREADS" -c"$c" -d"$DURATION" --latency "http://127.0.0.1:8080$tpath"
       } | tee -a "$out_file" | grep -E "^===|Requests/sec:|Latency|Socket errors:|Non-2xx"
+
+      kill -TERM "$stats_pid" 2>/dev/null || true
+      wait "$stats_pid" 2>/dev/null || true
+      cat "$stats_tmp" | tee -a "$out_file"
+      rm -f "$stats_tmp"
     done
     sleep 1
   done
@@ -233,12 +258,16 @@ if [[ "$MODE" == "all" || "$MODE" == "run" ]]; then
   trap stop_postgres EXIT
   start_postgres
   if [[ -n "$FILTER" ]]; then
-    run_target "$FILTER"
+    IFS=',' read -ra FILTER_LIST <<< "$FILTER"
+    for t in "${FILTER_LIST[@]}"; do
+      run_target "$t"
+    done
   else
     for t in "${ALL_TARGETS[@]}"; do
       run_target "$t"
     done
   fi
+  python3 "$FULL_DIR/parse-results.py"
 fi
 
 echo ""
