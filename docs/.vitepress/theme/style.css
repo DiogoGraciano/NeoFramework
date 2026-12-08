@@ -42,7 +42,7 @@
 }
 
 .VPHomeHero { padding: 124px 24px 88px; }
-.VPHomeHero .name { font-size: clamp(3.2rem, 9vw, 6.6rem); line-height: .94; letter-spacing: -.075em; }
+.VPHomeHero .name { max-width: none; white-space: nowrap; font-size: clamp(2.2rem, 9vw, 6.6rem); line-height: 1.04; letter-spacing: -.075em; }
 .VPHomeHero .text { max-width: 800px; font-size: clamp(1.5rem, 3vw, 2.35rem); letter-spacing: -.045em; }
 .VPHomeHero .tagline { max-width: 640px; font-size: 1.08rem; line-height: 1.75; }
 .VPHomeHero .image-container { transform: translate(-4%, -7%); }
