@@ -9,6 +9,7 @@ use Diogodg\Neoorm\DatabaseConfig;
 use Diogodg\Neoorm\Dialect\Dialect;
 use Diogodg\Neoorm\Dialect\DialectFactory;
 use Diogodg\Neoorm\Query\Compiler\CompiledQuery;
+use Diogodg\Neoorm\Query\Compiler\Compiler;
 use Diogodg\Neoorm\Query\Exception\QueryException;
 use Diogodg\Neoorm\Transaction\SavepointTransactions;
 use Diogodg\Neoorm\Transaction\TransactionRegistry;
@@ -30,18 +31,26 @@ use Throwable;
  */
 final class Database implements Executor
 {
+    private const int MAX_CACHED_STATEMENTS = 128;
+
     private readonly Transactions $transactions;
+    private readonly Compiler $compiler;
+
+    /** @var array<string,PDOStatement> */
+    private array $statementCache = [];
 
     public function __construct(
         private readonly PDO $pdo,
         private readonly Dialect $dialectInstance,
         ?Transactions $transactions = null,
+        ?Compiler $compiler = null,
     ) {
         // O controle vem do registro, chaveado pela CONEXÃO. Instanciar um
         // `SavepointTransactions` próprio aqui daria a cada `Database` um contador de
         // profundidade só seu sobre o mesmo handle, e aí o `transaction()` de um dentro
         // do de outro veria `depth === 0` e tentaria abrir uma transação já aberta.
         $this->transactions = $transactions ?? TransactionRegistry::for($pdo, $dialectInstance);
+        $this->compiler = $compiler ?? new Compiler();
     }
 
     /**
@@ -88,6 +97,53 @@ final class Database implements Executor
 
     public function run(CompiledQuery $query): PDOStatement
     {
+        $sql = $query->sql;
+        $fromCache = isset($this->statementCache[$sql]);
+
+        try {
+            if ($fromCache) {
+                $statement = $this->statementCache[$sql];
+                $statement->closeCursor();
+            } else {
+                $statement = $this->pdo->prepare($sql);
+                if (count($this->statementCache) >= self::MAX_CACHED_STATEMENTS) {
+                    $oldest = array_key_first($this->statementCache);
+                    if ($oldest !== null) {
+                        unset($this->statementCache[$oldest]);
+                    }
+                }
+                $this->statementCache[$sql] = $statement;
+            }
+
+            $query->bindTo($statement);
+            $statement->execute();
+
+            return $statement;
+        } catch (PDOException $e) {
+            unset($this->statementCache[$sql]);
+
+            // Se um DDL alterou o schema e invalidou um plano em cache no PostgreSQL
+            // (`0A000`), reprepara uma vez antes de falhar.
+            if ($fromCache && $e->getCode() === '0A000') {
+                return $this->runUncached($query);
+            }
+
+            // O SQL entra na mensagem: sem ele, "SQLSTATE[42S22] Unknown column" manda
+            // procurar em qual das consultas do request o erro aconteceu.
+            throw new QueryException(
+                $e->getMessage() . ' | SQL: ' . $sql,
+                previous: $e,
+            );
+        }
+    }
+
+    /**
+     * Executa sem compartilhar o `PDOStatement` no cache (usado por `cursor()`,
+     * onde o statement permanece aberto enquanto o chamador itera e pode disparar
+     * outras consultas idênticas dentro do laço).
+     */
+    public function runUncached(CompiledQuery $query): PDOStatement
+    {
         try {
             $statement = $this->pdo->prepare($query->sql);
             $query->bindTo($statement);
@@ -95,13 +151,16 @@ final class Database implements Executor
 
             return $statement;
         } catch (PDOException $e) {
-            // O SQL entra na mensagem: sem ele, "SQLSTATE[42S22] Unknown column" manda
-            // procurar em qual das consultas do request o erro aconteceu.
             throw new QueryException(
                 $e->getMessage() . ' | SQL: ' . $query->sql,
                 previous: $e,
             );
         }
+    }
+
+    public function clearStatementCache(): void
+    {
+        $this->statementCache = [];
     }
 
     public function lastInsertId(): string|false
@@ -114,7 +173,7 @@ final class Database implements Executor
      */
     public function select(): SelectBuilder
     {
-        return new SelectBuilder($this);
+        return new SelectBuilder($this, compiler: $this->compiler);
     }
 
     /**
@@ -122,7 +181,7 @@ final class Database implements Executor
      */
     public function selectFields(array $columns): FieldSelectBuilder
     {
-        return (new FieldSelectBuilder($this))->withColumns($columns);
+        return (new FieldSelectBuilder($this, compiler: $this->compiler))->withColumns($columns);
     }
 
     /**
@@ -132,7 +191,7 @@ final class Database implements Executor
      */
     public function insert(Table $table): InsertBuilder
     {
-        return new InsertBuilder($this, $table);
+        return new InsertBuilder($this, $table, compiler: $this->compiler);
     }
 
     /**
@@ -142,7 +201,7 @@ final class Database implements Executor
      */
     public function update(Table $table): UpdateBuilder
     {
-        return new UpdateBuilder($this, $table);
+        return new UpdateBuilder($this, $table, compiler: $this->compiler);
     }
 
     /**
@@ -152,7 +211,7 @@ final class Database implements Executor
      */
     public function delete(Table $table): DeleteBuilder
     {
-        return new DeleteBuilder($this, $table);
+        return new DeleteBuilder($this, $table, compiler: $this->compiler);
     }
 
     /**

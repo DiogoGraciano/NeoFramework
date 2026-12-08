@@ -81,9 +81,12 @@ final readonly class SelectBuilder
     {
         // `limit(1)` no SQL, e não `array_slice` depois: sem isso, um `one()` sobre uma
         // tabela grande traz tudo pela rede para descartar o resto.
-        $rows = $this->limit(1)->all();
+        $table = $this->requireTable();
+        $statement = $this->executor->run($this->limit(1)->toSql());
+        /** @var array<string,mixed>|false $raw */
+        $raw = $statement->fetch(PDO::FETCH_ASSOC);
 
-        return $rows[0] ?? null;
+        return is_array($raw) ? $table->hydrate($raw) : null;
     }
 
     /**
@@ -110,7 +113,10 @@ final readonly class SelectBuilder
     public function cursor(): \Generator
     {
         $table = $this->requireTable();
-        $statement = $this->executor->run($this->toSql());
+        $compiled = $this->toSql();
+        $statement = $this->executor instanceof Database
+            ? $this->executor->runUncached($compiled)
+            : $this->executor->run($compiled);
 
         while (true) {
             /** @var array<string,mixed>|false $raw */
