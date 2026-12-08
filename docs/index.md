@@ -34,7 +34,7 @@ features:
     details: CLI neof para geração de código, caches de produção, filas, agendamentos e diagnóstico; testes HTTP em memória, fakes completos, métricas e OpenTelemetry.
   - icon: ⊕
     title: Tudo em um único pacote
-    details: Instale neoframework/neoframework e tenha Core, NeoORM, utilitários brasileiros (CPF/CNPJ/CEP/DRE), processamento de imagens GD, OpenTelemetry e RoadRunner sob demanda.
+    details: Instale neoframework/neoframework e tenha Core, NeoORM, processamento de imagens GD, OpenTelemetry e RoadRunner sob demanda.
 ---
 
 ## Mapa da documentação

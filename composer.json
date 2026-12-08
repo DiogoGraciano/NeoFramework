@@ -70,7 +70,6 @@
     },
     "replace": {
         "diogodg/neoframework": "self.version",
-        "diogodg/neoframework-br-support": "self.version",
         "diogodg/neoframework-image-gd": "self.version",
         "diogodg/neoframework-opentelemetry": "self.version",
         "diogodg/neoframework-roadrunner": "self.version",
@@ -79,7 +78,6 @@
     "autoload": {
         "psr-4": {
             "Diogodg\\Neoorm\\": "packages/orm/src/",
-            "NeoFramework\\BrSupport\\": "packages/br-support/src/",
             "NeoFramework\\Core\\": "packages/core/src/",
             "NeoFramework\\Image\\": "packages/image/src/",
             "NeoFramework\\OpenTelemetry\\": "packages/opentelemetry/src/",
@@ -186,7 +184,6 @@
             "@composer validate --strict",
             "@composer --working-dir=packages/core validate --no-check-publish",
             "@composer --working-dir=packages/orm validate --no-check-publish",
-            "@composer --working-dir=packages/br-support validate --no-check-publish",
             "@composer --working-dir=packages/image validate --no-check-publish",
             "@composer --working-dir=packages/opentelemetry validate --no-check-publish",
             "@composer --working-dir=packages/roadrunner validate --no-check-publish",

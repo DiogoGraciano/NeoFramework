@@ -15,7 +15,7 @@ Publicado no Packagist como **`neoframework/neoframework`**, reúne o kernel HTT
 - **Segurança por padrão:** CSRF, CORS, headers de segurança e CSP, hosts/proxies confiáveis, rate limiting (janela fixa/deslizante com script Lua no Redis), criptografia autenticada (AES-256-CBC + HMAC-SHA3-512) e auto-escaping HTML em templates.
 - **Views, filas e infraestrutura:** motor de templates com integração nativa ao **Vite** (HMR e Tailwind v4), filas de jobs (`files` e `redis`), agendador (`Scheduler`), cache PSR-6 com tags, e-mail SMTP, uploads seguros em stream (local e S3) e logging estruturado com redação automática de segredos.
 - **Pronto para runtimes persistentes:** suporte testado para **PHP-FPM**, **FrankenPHP**, **RoadRunner**, **Swoole** e **Workerman**, com sessão lazy (sob demanda), isolamento por `RequestScope` e reset explícito de serviços (`ResettableInterface`).
-- **Módulos oficiais incluídos:** `BR Support` (CPF, CNPJ numérico/alfanumérico, CEP e DRE), `Image GD` (EXIF + WebP), `OpenTelemetry` (traces e métricas) e `RoadRunner` (worker + `SessionBridge`).
+- **Módulos oficiais incluídos:** `Image GD` (EXIF + WebP), `OpenTelemetry` (traces e métricas) e `RoadRunner` (worker + `SessionBridge`).
 - **Testes em memória:** `HttpTestCase`/`TestClient` executando o kernel real sem servidor, `DatabaseTransactions` e fakes prontos (`FakeQueue`, `FakeDispatcher`, `FakeMailer`, `FakeCache`, `FakeClock`, `InMemoryDisk`).
 
 ## Requisitos
@@ -169,7 +169,6 @@ npm run docs:build   # gera o site estático em docs/.vitepress/dist
 |---|---|
 | [`packages/core`](packages/core) | Kernel HTTP, roteamento, validação/DTOs, OpenAPI 3.1, auth, filas, templates, Vite e CLI `neof` |
 | [`packages/orm`](packages/orm) | NeoORM: schema em código, geração de tipos, query builder tipado e migrações (`neoorm`) |
-| [`packages/br-support`](packages/br-support) | Validação e formatação de CPF, CNPJ (numérico e alfanumérico), CEP e DRE |
 | [`packages/image`](packages/image) | Processamento de imagens via GD (redimensionamento, EXIF e conversão WebP) |
 | [`packages/opentelemetry`](packages/opentelemetry) | Adapters de tracing e métricas para OpenTelemetry |
 | [`packages/roadrunner`](packages/roadrunner) | Worker HTTP PSR-7 para RoadRunner e `SessionBridge` |

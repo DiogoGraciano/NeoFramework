@@ -74,7 +74,6 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: 'Visão geral', link: '/modules/' },
-          { text: 'BR Support (CPF, CNPJ, CEP, DRE)', link: '/modules/br-support' },
           { text: 'Processamento de imagens (GD)', link: '/modules/image' },
           { text: 'OpenTelemetry', link: '/modules/opentelemetry' },
           { text: 'RoadRunner', link: '/modules/roadrunner' },

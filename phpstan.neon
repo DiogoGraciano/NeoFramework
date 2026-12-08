@@ -7,4 +7,3 @@ parameters:
         - packages/roadrunner/src
         - packages/opentelemetry/src
         - packages/image/src
-        - packages/br-support/src

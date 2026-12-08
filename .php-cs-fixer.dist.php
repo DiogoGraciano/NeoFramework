@@ -19,7 +19,6 @@ return $coreConfig->setFinder(
             __DIR__ . '/packages/roadrunner/src',
             __DIR__ . '/packages/opentelemetry/src',
             __DIR__ . '/packages/image/src',
-            __DIR__ . '/packages/br-support/src',
         ])
         ->name('*.php')
         ->name('neof')

@@ -4,7 +4,6 @@ Todos os módulos oficiais já vêm incluídos ao instalar `neoframework/neofram
 
 | Módulo | Namespace | Dependência adicional (somente quando usado) |
 |---|---|---|
-| [BR Support](/modules/br-support) | `NeoFramework\BrSupport` | Nenhuma (PHP puro) |
 | [Image GD](/modules/image) | `NeoFramework\Image` | Extensões PHP `ext-gd` (com WebP) e `ext-exif` |
 | [OpenTelemetry](/modules/opentelemetry) | `NeoFramework\OpenTelemetry` | `composer require open-telemetry/api` |
 | [RoadRunner](/modules/roadrunner) | `NeoFramework\RoadRunner` | `composer require spiral/roadrunner-http nyholm/psr7` |

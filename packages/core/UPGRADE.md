@@ -754,9 +754,9 @@ foi removida; migre para as APIs focadas:
 | formatação monetária baseada em `float` | `Support\Money` (`ofMinor()` ou `fromDecimal()`) |
 
 Os helpers específicos de Brasil (`CPF`, `CNPJ`, `CEP` e `DRE`) saíram do Core.
-Instale o pacote opcional `diogodg/neoframework-br-support` e migre para
-`NeoFramework\BrSupport\Cpf`, `Cnpj`, `Cep` e `Dre`. Validação de CPF/CNPJ
-confere dígitos verificadores; CEP e DRE validam apenas a estrutura local.
+Para validação de CPF, CNPJ e CEP, use as regras nativas da `respect/validation`
+já incluída no Core (`#[Rule('cpf')]`, `#[Rule('cnpj')]`, `#[Rule('postalCode', ['BR'])]`).
+Formatação de documentos e códigos de DRE ficam a cargo da aplicação.
 
 ## 32. Rate limiting distribuído e `ext-intl`
 
@@ -1222,10 +1222,9 @@ Os adapters opcionais agora possuem pacote Composer próprio:
 
 - `diogodg/neoframework-roadrunner`;
 - `diogodg/neoframework-opentelemetry`;
-- `diogodg/neoframework-image-gd`;
-- `diogodg/neoframework-br-support`.
+- `diogodg/neoframework-image-gd`.
 
-O Core não passa a requerer RoadRunner, OTel, GD, EXIF ou helpers brasileiros.
+O Core não passa a requerer RoadRunner, OTel, GD ou EXIF.
 Instale apenas o pacote de que sua aplicação necessita. O adapter GD sempre
 retorna WebP e requer `ext-gd` e `ext-exif`; trate isso como mudança de formato
 ao adotá-lo.

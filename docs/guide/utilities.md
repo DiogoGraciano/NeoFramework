@@ -78,5 +78,3 @@ $root = ProjectRoot::path();
 // Detecção simples de dispositivo móvel a partir do User-Agent
 $mobile = UserAgent::isMobile($request->getHeaderLine('User-Agent'));
 ```
-
-Para validação e formatação de documentos brasileiros (`CPF`, `CNPJ`, `CEP` e `DRE`), veja o módulo [BR Support](/modules/br-support).
