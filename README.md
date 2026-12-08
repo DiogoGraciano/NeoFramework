@@ -2,7 +2,7 @@
 
 Framework HTTP, ORM tipado e ecossistema completo para **PHP 8.4+** (testado em 8.4, 8.5 e 8.6), construído sobre **PSR-3, PSR-7, PSR-11, PSR-14, PSR-15 e PSR-17**.
 
-Publicado no Packagist como **`neoframework/neoframework`**, reúne o kernel HTTP, a **NeoORM**, a CLI `neof` e os módulos oficiais em um único pacote.
+Publicado no Packagist sob o vendor **`neoframework/*`**, distribuído em pacotes modulares independentes (`neoframework/core`, `neoframework/orm`, `neoframework/roadrunner`, `neoframework/opentelemetry`, `neoframework/image-gd` e `neoframework/skeleton`) sincronizados a partir deste monorepo.
 
 📚 **Documentação completa:** [diogograciano.github.io/NeoFramework](https://diogograciano.github.io/NeoFramework/)
 
@@ -15,7 +15,7 @@ Publicado no Packagist como **`neoframework/neoframework`**, reúne o kernel HTT
 - **Segurança por padrão:** CSRF, CORS, headers de segurança e CSP, hosts/proxies confiáveis, rate limiting (janela fixa/deslizante com script Lua no Redis), criptografia autenticada (AES-256-CBC + HMAC-SHA3-512) e auto-escaping HTML em templates.
 - **Views, filas e infraestrutura:** motor de templates com integração nativa ao **Vite** (HMR e Tailwind v4), filas de jobs (`files` e `redis`), agendador (`Scheduler`), cache PSR-6 com tags, e-mail SMTP, uploads seguros em stream (local e S3) e logging estruturado com redação automática de segredos.
 - **Pronto para runtimes persistentes:** suporte testado para **PHP-FPM**, **FrankenPHP**, **RoadRunner**, **Swoole** e **Workerman**, com sessão lazy (sob demanda), isolamento por `RequestScope` e reset explícito de serviços (`ResettableInterface`).
-- **Módulos oficiais incluídos:** `Image GD` (EXIF + WebP), `OpenTelemetry` (traces e métricas) e `RoadRunner` (worker + `SessionBridge`).
+- **Módulos oficiais instaláveis via Composer:** `neoframework/image-gd` (EXIF + WebP), `neoframework/opentelemetry` (traces e métricas) e `neoframework/roadrunner` (worker + `SessionBridge`) — cada um declarando e instalando automaticamente suas próprias dependências.
 - **Testes em memória:** `HttpTestCase`/`TestClient` executando o kernel real sem servidor, `DatabaseTransactions` e fakes prontos (`FakeQueue`, `FakeDispatcher`, `FakeMailer`, `FakeCache`, `FakeClock`, `InMemoryDisk`).
 
 ## Requisitos
@@ -25,20 +25,41 @@ Publicado no Packagist como **`neoframework/neoframework`**, reúne o kernel HTT
 
 ## Instalação
 
+### Novo projeto com o skeleton oficial
+
 ```bash
-composer require neoframework/neoframework
+composer create-project neoframework/skeleton meu-projeto
+cd meu-projeto
+php -S localhost:8000 -t public
 ```
 
-O pacote disponibiliza os binários `vendor/bin/neof` (CLI principal) e `vendor/bin/neoorm` (CLI da NeoORM).
+### Em um projeto Composer existente
 
-Recursos que dependem de SDKs ou extensões externas exigem apenas instalar a dependência correspondente quando utilizados:
+```bash
+# Core HTTP + NeoORM (recomendado)
+composer require neoframework/core
 
-| Recurso | Requisito opcional |
+# Ou apenas a NeoORM de forma independente
+composer require neoframework/orm
+```
+
+O pacote `neoframework/core` disponibiliza os binários `vendor/bin/neof` (CLI principal) e `vendor/bin/neoorm` (CLI da NeoORM). O pacote guarda-chuva `neoframework/neoframework` também continua disponível trazendo Core + ORM juntos.
+
+### Pacotes opcionais oficiais
+
+Cada módulo opcional é um pacote independente no Packagist — ao instalar com `composer require`, o Composer resolve e instala automaticamente todas as dependências e extensões necessárias:
+
+| Pacote | Comando de instalação | O que traz automaticamente |
+|---|---|---|
+| **Image GD** | `composer require neoframework/image-gd` | `GdImageProcessor` + validação de `ext-gd` e `ext-exif` |
+| **OpenTelemetry** | `composer require neoframework/opentelemetry` | `OpenTelemetryTracer` / métricas + `open-telemetry/api` |
+| **RoadRunner** | `composer require neoframework/roadrunner` | `RoadRunnerWorker` / `SessionBridge` + `spiral/roadrunner-http` e `nyholm/psr7` |
+
+Recursos embutidos no Core que usam SDKs externos sob demanda:
+
+| Recurso | Dependência opcional |
 |---|---|
 | Disco S3 (`FileStorage`) | `composer require league/flysystem-aws-s3-v3` |
-| Processamento de imagens (`GdImageProcessor`) | Extensões PHP `ext-gd` (com WebP) e `ext-exif` |
-| OpenTelemetry (`OpenTelemetryTracer` / métricas) | `composer require open-telemetry/api` |
-| RoadRunner (`RoadRunnerWorker`) | `composer require spiral/roadrunner-http nyholm/psr7` |
 | Workerman (`WorkermanWorker`) | `composer require workerman/workerman` (opcional: `ext-event`) |
 
 ## Exemplo rápido
@@ -100,37 +121,17 @@ $ativos = $db->select()->from($u)
 
 ## Começando com o skeleton de aplicação
 
-O diretório [`skeleton/`](skeleton) traz uma aplicação inicial pronta com `App/`, `Config/`, `public/`, `resources/` (Vite + Tailwind v4), `Tests/` e o wrapper `neof`.
+O diretório [`skeleton/`](skeleton) (publicado como **`neoframework/skeleton`**) traz uma aplicação inicial pronta com `App/`, `Config/`, `public/`, `resources/` (Vite + Tailwind v4), `Tests/` e o wrapper `neof`.
 
-Para iniciar um novo projeto a partir dele:
+Para iniciar um novo projeto:
 
 ```bash
-git clone --depth 1 https://github.com/DiogoGraciano/NeoFramework.git neo-tmp
-cp -R neo-tmp/skeleton meu-projeto
-rm -rf neo-tmp
+composer create-project neoframework/skeleton meu-projeto
 cd meu-projeto
-```
-
-Edite o `composer.json` do novo projeto removendo o bloco `repositories` (usado apenas para desenvolvimento dentro deste repositório) e apontando `require` para `neoframework/neoframework`:
-
-```json
-{
-    "require": {
-        "php": ">=8.4",
-        "neoframework/neoframework": "^2.3"
-    }
-}
-```
-
-Instale as dependências e inicie o servidor local:
-
-```bash
-composer install
-cp .env.example .env
 php -S localhost:8000 -t public
 ```
 
-Consulte [`skeleton/README.md`](skeleton/README.md) para detalhes completos da estrutura inicial.
+Consulte [`skeleton/README.md`](skeleton/README.md) para detalhes completos da estrutura inicial e desenvolvimento local dentro do monorepo.
 
 ## Benchmarks (TechEmpower Round 23)
 

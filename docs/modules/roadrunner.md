@@ -2,11 +2,13 @@
 
 O módulo `NeoFramework\RoadRunner` conecta o ciclo `Application::boot()` / `handle()` ao worker HTTP PSR-7 do [RoadRunner](https://roadrunner.dev/), incluindo ponte segura de sessão (`SessionBridge`).
 
-## Dependências adicionais
+## Instalação
 
 ```bash
-composer require spiral/roadrunner-http nyholm/psr7
+composer require neoframework/roadrunner
 ```
+
+O pacote instala automaticamente `spiral/roadrunner-http` e `nyholm/psr7` junto com o adapter.
 
 ## Criando o worker (`rr-worker.php`)
 

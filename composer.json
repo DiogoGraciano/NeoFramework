@@ -69,19 +69,13 @@
         "symfony/var-dumper": "^7.2"
     },
     "replace": {
-        "diogodg/neoframework": "self.version",
-        "diogodg/neoframework-image-gd": "self.version",
-        "diogodg/neoframework-opentelemetry": "self.version",
-        "diogodg/neoframework-roadrunner": "self.version",
-        "diogodg/neoorm": "self.version"
+        "neoframework/core": "self.version",
+        "neoframework/orm": "self.version"
     },
     "autoload": {
         "psr-4": {
             "Diogodg\\Neoorm\\": "packages/orm/src/",
-            "NeoFramework\\Core\\": "packages/core/src/",
-            "NeoFramework\\Image\\": "packages/image/src/",
-            "NeoFramework\\OpenTelemetry\\": "packages/opentelemetry/src/",
-            "NeoFramework\\RoadRunner\\": "packages/roadrunner/src/"
+            "NeoFramework\\Core\\": "packages/core/src/"
         },
         "files": [
             "packages/core/src/helpers.php",
@@ -91,6 +85,9 @@
     "autoload-dev": {
         "psr-4": {
             "App\\": "packages/core/tests/runtime/App/",
+            "NeoFramework\\Image\\": "packages/image/src/",
+            "NeoFramework\\OpenTelemetry\\": "packages/opentelemetry/src/",
+            "NeoFramework\\RoadRunner\\": "packages/roadrunner/src/",
             "Tests\\": [
                 "packages/core/tests/",
                 "packages/orm/tests/"
@@ -103,16 +100,15 @@
     ],
     "extra": {
         "branch-alias": {
-            "dev-main": "2.0.x-dev"
+            "dev-main": "2.x-dev"
         }
     },
     "suggest": {
         "aws/aws-sdk-php": "Required for the S3 disk of FileStorage",
-        "ext-gd": "Required for NeoFramework\\Image\\GdImageProcessor",
         "league/flysystem-aws-s3-v3": "Required for the S3 disk of FileStorage",
-        "nyholm/psr7": "Required for the NeoFramework\\RoadRunner worker adapter",
-        "open-telemetry/api": "Required for the NeoFramework\\OpenTelemetry adapter",
-        "spiral/roadrunner-http": "Required for the NeoFramework\\RoadRunner worker adapter",
+        "neoframework/image-gd": "Processamento de imagens (redimensionamento, EXIF e conversão WebP via GD)",
+        "neoframework/opentelemetry": "Adapters de traces e métricas para OpenTelemetry",
+        "neoframework/roadrunner": "Worker HTTP PSR-7 e SessionBridge para RoadRunner",
         "workerman/workerman": "Required for NeoFramework\\Core\\Runtime\\WorkermanWorker (optional ext-event for maximum throughput)"
     },
     "config": {
@@ -182,12 +178,12 @@
         "test:types:orm": "phpstan analyse --configuration packages/orm/phpstan.neon --memory-limit=1G",
         "validate:packages": [
             "@composer validate --strict",
-            "@composer --working-dir=packages/core validate --no-check-publish",
-            "@composer --working-dir=packages/orm validate --no-check-publish",
-            "@composer --working-dir=packages/image validate --no-check-publish",
-            "@composer --working-dir=packages/opentelemetry validate --no-check-publish",
-            "@composer --working-dir=packages/roadrunner validate --no-check-publish",
-            "@composer --working-dir=skeleton validate --no-check-publish"
+            "@composer --working-dir=packages/core validate --strict",
+            "@composer --working-dir=packages/orm validate --strict",
+            "@composer --working-dir=packages/image validate --strict",
+            "@composer --working-dir=packages/opentelemetry validate --strict",
+            "@composer --working-dir=packages/roadrunner validate --strict",
+            "@composer --working-dir=skeleton validate --strict"
         ]
     },
     "scripts-descriptions": {

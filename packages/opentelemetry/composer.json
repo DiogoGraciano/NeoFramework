@@ -1,21 +1,44 @@
 {
-  "name": "diogodg/neoframework-opentelemetry",
-  "description": "OpenTelemetry observability adapter for NeoFramework Core",
-  "type": "library",
-  "license": "MIT",
-  "require": {
-    "php": ">=8.4",
-    "diogodg/neoframework": "^2.0",
-    "open-telemetry/api": "^1.1"
-  },
-  "autoload": {
-    "psr-4": {
-      "NeoFramework\\OpenTelemetry\\": "src/"
+    "name": "neoframework/opentelemetry",
+    "description": "Adapter de observabilidade OpenTelemetry (traces e métricas) para o NeoFramework Core",
+    "type": "library",
+    "keywords": [
+        "opentelemetry",
+        "observability",
+        "tracing",
+        "metrics",
+        "neoframework"
+    ],
+    "homepage": "https://github.com/DiogoGraciano/NeoFramework",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Diogo Graciano",
+            "email": "138625607+DiogoGraciano@users.noreply.github.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/DiogoGraciano/NeoFramework/issues",
+        "source": "https://github.com/DiogoGraciano/NeoFramework"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "neoframework/core": "^2.0",
+        "open-telemetry/api": "^1.1"
+    },
+    "autoload": {
+        "psr-4": {
+            "NeoFramework\\OpenTelemetry\\": "src/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
     }
-  },
-  "extra": {
-    "branch-alias": {
-      "dev-main": "2.0.x-dev"
-    }
-  }
 }

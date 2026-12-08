@@ -2,10 +2,13 @@
 
 `NeoFramework\Image\GdImageProcessor` implementa `NeoFramework\Core\Storage\ImageProcessorInterface` para redimensionamento seguro, correção de orientação EXIF e conversão para **WebP**.
 
-## Requisitos
+## Instalação
 
-- Extensão PHP `ext-gd` compilada com suporte a WebP
-- Extensão PHP `ext-exif` (para correção de orientação em JPEGs)
+```bash
+composer require neoframework/image-gd
+```
+
+O Composer verifica automaticamente a presença das extensões PHP `ext-gd` (com suporte a WebP) e `ext-exif` durante a instalação.
 
 ## Uso
 

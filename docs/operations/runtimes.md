@@ -65,7 +65,11 @@ O adapter coleta ciclos de memória, isola exceções por requisição, abre a s
 
 ## RoadRunner
 
-O adapter `NeoFramework\RoadRunner\RoadRunnerWorker` já faz parte de `neoframework/neoframework` e exige apenas as dependências do RoadRunner (`spiral/roadrunner-http` e `nyholm/psr7`).
+Instale o pacote oficial do RoadRunner via Composer (que traz `RoadRunnerWorker`, `SessionBridge`, `spiral/roadrunner-http` e `nyholm/psr7` automaticamente):
+
+```bash
+composer require neoframework/roadrunner
+```
 
 Ele integra automaticamente o `SessionBridge` (com abertura lazy de sessão) para transpor cookies PSR-7 para a sessão PHP e limpar `$_SESSION`, `$_COOKIE` e `session_id()` ao final de cada requisição. Veja o guia completo em [Módulo RoadRunner](/modules/roadrunner).
 

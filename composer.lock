@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "548ff60a0f9f08c015a0f8c458438727",
+    "content-hash": "abc0ef131ec2faf14f025ce92501df9f",
     "packages": [
         {
             "name": "adhocore/cli",

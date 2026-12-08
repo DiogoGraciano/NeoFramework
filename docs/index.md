@@ -33,8 +33,8 @@ features:
     title: CLI, testes e observabilidade
     details: CLI neof para geração de código, caches de produção, filas, agendamentos e diagnóstico; testes HTTP em memória, fakes completos, métricas e OpenTelemetry.
   - icon: ⊕
-    title: Tudo em um único pacote
-    details: Instale neoframework/neoframework e tenha Core, NeoORM, processamento de imagens GD, OpenTelemetry e RoadRunner sob demanda.
+    title: Ecossistema modular via Composer
+    details: Instale neoframework/core (ou neoframework/orm) e adicione módulos opcionais como neoframework/roadrunner, neoframework/opentelemetry e neoframework/image-gd com suas dependências resolvidas automaticamente.
 ---
 
 ## Mapa da documentação

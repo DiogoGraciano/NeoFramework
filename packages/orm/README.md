@@ -26,8 +26,11 @@ reprova `$u->emial` antes de você rodar.
 ## Instalação
 
 ```bash
-composer require neoframework/neoframework
+composer require neoframework/orm
 ```
+
+> Se você já instalou `neoframework/core` (ou `neoframework/neoframework`), a NeoORM já vem incluída como dependência.
+> **Repositório read-only:** o desenvolvimento e as issues acontecem no monorepo [`DiogoGraciano/NeoFramework`](https://github.com/DiogoGraciano/NeoFramework).
 
 `.env` na raiz do projeto:
 

@@ -13,9 +13,9 @@
         }
     ],
     "require": {
-        "diogodg/neoframework": "*@dev",
-        "diogodg/neoorm": "*@dev",
-        "diogodg/neoframework-roadrunner": "*@dev"
+        "neoframework/core": "*@dev",
+        "neoframework/orm": "*@dev",
+        "neoframework/roadrunner": "*@dev"
     },
     "autoload": {
         "psr-4": {

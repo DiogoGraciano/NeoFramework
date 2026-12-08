@@ -4,6 +4,7 @@
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /.php-cs-fixer.dist.php export-ignore
+/benchmarks export-ignore
 /composer.lock export-ignore
 /docker export-ignore
 /docker-compose.yml export-ignore
@@ -14,6 +15,9 @@
 /skeleton export-ignore
 
 /packages/README.md export-ignore
+/packages/image export-ignore
+/packages/opentelemetry export-ignore
+/packages/roadrunner export-ignore
 /packages/*/.gitattributes export-ignore
 /packages/*/.gitignore export-ignore
 /packages/*/tests export-ignore

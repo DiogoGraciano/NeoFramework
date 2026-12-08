@@ -12,41 +12,23 @@ Esqueleto inicial de referência para aplicações construídas com o **NeoFrame
 
 ## Como usar
 
-### 1. Criar um novo projeto fora deste repositório
-
-Copie a pasta `skeleton/` para o diretório do seu projeto:
+### 1. Criar um novo projeto via Composer
 
 ```bash
-git clone --depth 1 https://github.com/DiogoGraciano/NeoFramework.git neo-tmp
-cp -R neo-tmp/skeleton meu-projeto
-rm -rf neo-tmp
+composer create-project neoframework/skeleton meu-projeto
 cd meu-projeto
 ```
 
-Atualize o `composer.json` do novo projeto para consumir o pacote oficial do Packagist (remova o bloco `repositories` local e substitua a dependência no `require` por `neoframework/neoframework`):
-
-```json
-{
-    "require": {
-        "php": ">=8.4",
-        "neoframework/neoframework": "^2.1"
-    }
-}
-```
-
-Instale as dependências e crie seu `.env`:
-
-```bash
-composer install
-cp .env.example .env
-```
+O comando já instala `neoframework/core` (e a NeoORM) e cria o arquivo `.env` a partir de `.env.example`.
 
 ### 2. Testar localmente dentro do clone do NeoFramework
 
-Se você já clonou o repositório `DiogoGraciano/NeoFramework` e quer testar o skeleton diretamente ligado ao código local, basta rodar:
+Se você clonou o monorepo `DiogoGraciano/NeoFramework` e quer testar o skeleton diretamente ligado aos pacotes locais em `../packages/*`, configure o repositório local temporariamente antes do `composer install`:
 
 ```bash
 cd skeleton
+composer config repositories.monorepo '{"type":"path","url":"../packages/*","options":{"symlink":true}}'
+composer config minimum-stability dev
 composer install
 cp .env.example .env
 ```

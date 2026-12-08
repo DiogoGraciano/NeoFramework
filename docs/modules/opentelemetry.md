@@ -2,13 +2,13 @@
 
 O módulo `NeoFramework\OpenTelemetry` adapta os contratos de observabilidade do Core (`TracerInterface` e `MetricsExporterInterface`) para a API oficial do OpenTelemetry.
 
-## Dependência adicional
+## Instalação
 
 ```bash
-composer require open-telemetry/api
+composer require neoframework/opentelemetry
 ```
 
-Instale também o SDK e os exportadores (OTLP, Prometheus, etc.) conforme o backend de telemetria escolhido pela sua aplicação.
+O pacote instala automaticamente `open-telemetry/api` junto com o adapter. Instale também o SDK e os exportadores (OTLP, Prometheus, etc.) conforme o backend de telemetria escolhido pela sua aplicação.
 
 ## Configuração no container
 

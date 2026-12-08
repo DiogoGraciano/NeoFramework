@@ -3,3 +3,4 @@
 /phpunit-pgsql.xml export-ignore
 /phpunit-mysql.xml export-ignore
 /phpstan.neon export-ignore
+/UPGRADE.md export-ignore

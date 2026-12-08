@@ -25,6 +25,91 @@ jobs:
       - name: Valida todos os composer.json
         run: composer validate:packages
 
+      - name: Verifica resolução Composer dos pacotes separados e opcionais
+        run: |
+          set -euo pipefail
+          REPO_ROOT="$PWD"
+
+          # 1. Consumo modular estilo Symfony (neoframework/core + pacotes opcionais)
+          TMP_MODULAR=$(mktemp -d)
+          cat > "$TMP_MODULAR/composer.json" <<EOF
+          {
+              "name": "neoframework/ci-modular-check",
+              "minimum-stability": "dev",
+              "prefer-stable": true,
+              "repositories": [
+                  { "type": "path", "url": "${REPO_ROOT}/packages/*", "options": { "symlink": false } }
+              ],
+              "require": {
+                  "neoframework/core": "^2.0@dev",
+                  "neoframework/image-gd": "^2.0@dev",
+                  "neoframework/opentelemetry": "^2.0@dev",
+                  "neoframework/roadrunner": "^2.0@dev"
+              }
+          }
+          EOF
+          composer --working-dir="$TMP_MODULAR" update --no-install --no-interaction --no-progress
+          php -r '
+              $lock = json_decode(file_get_contents($argv[1] . "/composer.lock"), true, 512, JSON_THROW_ON_ERROR);
+              $names = array_column($lock["packages"] ?? [], "name");
+              foreach ([
+                  "neoframework/core",
+                  "neoframework/orm",
+                  "neoframework/image-gd",
+                  "neoframework/opentelemetry",
+                  "neoframework/roadrunner",
+                  "open-telemetry/api",
+                  "spiral/roadrunner-http",
+                  "nyholm/psr7",
+              ] as $expected) {
+                  if (!in_array($expected, $names, true)) {
+                      fwrite(STDERR, "Pacote esperado ausente no lock modular: {$expected}\n");
+                      exit(1);
+                  }
+              }
+          ' "$TMP_MODULAR"
+          rm -rf "$TMP_MODULAR"
+
+          # 2. Consumo via pacote guarda-chuva (neoframework/neoframework) + opcionais
+          TMP_META=$(mktemp -d)
+          cat > "$TMP_META/composer.json" <<EOF
+          {
+              "name": "neoframework/ci-meta-check",
+              "minimum-stability": "dev",
+              "prefer-stable": true,
+              "repositories": [
+                  { "type": "path", "url": "${REPO_ROOT}", "options": { "symlink": false } },
+                  { "type": "path", "url": "${REPO_ROOT}/packages/image", "options": { "symlink": false } },
+                  { "type": "path", "url": "${REPO_ROOT}/packages/opentelemetry", "options": { "symlink": false } },
+                  { "type": "path", "url": "${REPO_ROOT}/packages/roadrunner", "options": { "symlink": false } }
+              ],
+              "require": {
+                  "neoframework/neoframework": "^2.0@dev",
+                  "neoframework/roadrunner": "^2.0@dev",
+                  "neoframework/opentelemetry": "^2.0@dev"
+              }
+          }
+          EOF
+          composer --working-dir="$TMP_META" update --no-install --no-interaction --no-progress
+          php -r '
+              $lock = json_decode(file_get_contents($argv[1] . "/composer.lock"), true, 512, JSON_THROW_ON_ERROR);
+              $names = array_column($lock["packages"] ?? [], "name");
+              foreach ([
+                  "neoframework/neoframework",
+                  "neoframework/roadrunner",
+                  "neoframework/opentelemetry",
+                  "open-telemetry/api",
+                  "spiral/roadrunner-http",
+                  "nyholm/psr7",
+              ] as $expected) {
+                  if (!in_array($expected, $names, true)) {
+                      fwrite(STDERR, "Pacote esperado ausente no lock guarda-chuva: {$expected}\n");
+                      exit(1);
+                  }
+              }
+          ' "$TMP_META"
+          rm -rf "$TMP_META"
+
   core:
     name: core (PHP ${{ matrix.php }}, ${{ matrix.dependencies }})
     runs-on: ubuntu-latest
@@ -277,13 +362,16 @@ jobs:
           extensions: pdo, pdo_mysql, pdo_pgsql, json, mbstring, intl, exif, sockets
           coverage: none
 
-      - name: Instala dependências do skeleton
+      - name: Valida o manifesto do skeleton (limpo para Packagist)
         working-directory: skeleton
-        run: composer install --prefer-dist --no-interaction --no-progress
+        run: composer validate --strict
 
-      - name: Valida o manifesto do skeleton
+      - name: Instala dependências do skeleton contra os pacotes locais do monorepo
         working-directory: skeleton
-        run: composer validate --no-check-publish
+        run: |
+          composer config repositories.monorepo '{"type":"path","url":"../packages/*","options":{"symlink":true}}'
+          composer config minimum-stability dev
+          composer install --prefer-dist --no-interaction --no-progress
 
       - name: Valida a sintaxe do skeleton
         working-directory: skeleton

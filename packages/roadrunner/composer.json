@@ -1,23 +1,46 @@
 {
-  "name": "diogodg/neoframework-roadrunner",
-  "description": "RoadRunner worker adapter for NeoFramework Core",
-  "type": "library",
-  "license": "MIT",
-  "require": {
-    "php": ">=8.4",
-    "diogodg/neoframework": "^2.0",
-    "nyholm/psr7": "^1.8",
-    "psr/http-message": "^2.0",
-    "spiral/roadrunner-http": "^4.0"
-  },
-  "autoload": {
-    "psr-4": {
-      "NeoFramework\\RoadRunner\\": "src/"
+    "name": "neoframework/roadrunner",
+    "description": "Adapter de worker HTTP PSR-7 e SessionBridge do RoadRunner para o NeoFramework Core",
+    "type": "library",
+    "keywords": [
+        "roadrunner",
+        "runtime",
+        "worker",
+        "psr-7",
+        "neoframework"
+    ],
+    "homepage": "https://github.com/DiogoGraciano/NeoFramework",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Diogo Graciano",
+            "email": "138625607+DiogoGraciano@users.noreply.github.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/DiogoGraciano/NeoFramework/issues",
+        "source": "https://github.com/DiogoGraciano/NeoFramework"
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "require": {
+        "php": ">=8.4",
+        "neoframework/core": "^2.0",
+        "nyholm/psr7": "^1.8",
+        "psr/http-message": "^2.0",
+        "spiral/roadrunner-http": "^4.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "NeoFramework\\RoadRunner\\": "src/"
+        }
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "2.x-dev"
+        }
+    },
+    "config": {
+        "sort-packages": true
     }
-  },
-  "extra": {
-    "branch-alias": {
-      "dev-main": "2.0.x-dev"
-    }
-  }
 }

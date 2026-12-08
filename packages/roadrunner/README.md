@@ -4,8 +4,12 @@ Adapter opcional do NeoFramework Core para o worker HTTP PSR-7 do RoadRunner.
 Instale-o somente na aplicação que usa RoadRunner:
 
 ```bash
-composer require neoframework/neoframework spiral/roadrunner-http nyholm/psr7
+composer require neoframework/roadrunner
 ```
+
+O Composer instala automaticamente `spiral/roadrunner-http` e `nyholm/psr7` junto com o adapter.
+
+> **Repositório read-only:** o desenvolvimento e as issues acontecem no monorepo [`DiogoGraciano/NeoFramework`](https://github.com/DiogoGraciano/NeoFramework).
 
 Crie `rr-worker.php`:
 

@@ -34,7 +34,7 @@ Um model **não** abre conexão, **não** executa DDL e **não** representa uma 
 
 ## Configuração rápida
 
-A NeoORM já vem instalada com `composer require neoframework/neoframework`. Configure a conexão no `.env` na raiz do projeto:
+A NeoORM pode ser instalada isoladamente com `composer require neoframework/orm` ou já vem incluída como dependência de `neoframework/core` (e `neoframework/neoframework`). Configure a conexão no `.env` na raiz do projeto:
 
 ```dotenv
 # Dialeto: pgsql, mysql ou sqlite

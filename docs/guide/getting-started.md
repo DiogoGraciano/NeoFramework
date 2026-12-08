@@ -1,6 +1,6 @@
 # Comece aqui
 
-O **NeoFramework** exige **PHP 8.4+** (testado em 8.4, 8.5 e 8.6) e **Composer**. Um único pacote entrega o kernel HTTP, a NeoORM e os módulos oficiais.
+O **NeoFramework** exige **PHP 8.4+** (testado em 8.4, 8.5 e 8.6) e **Composer**. O ecossistema é publicado em pacotes modulares sob `neoframework/*`: instale o skeleton, o Core (`neoframework/core`), a NeoORM (`neoframework/orm`) e adicione módulos opcionais via Composer com todas as dependências resolvidas automaticamente.
 
 ## Requisitos
 
@@ -10,49 +10,44 @@ O **NeoFramework** exige **PHP 8.4+** (testado em 8.4, 8.5 e 8.6) e **Composer**
 
 ## Instalação
 
-### Em um projeto Composer existente ou novo
+### Novo projeto a partir do skeleton oficial
 
-Instale o framework via Composer:
-
-```bash
-composer require neoframework/neoframework
-```
-
-O pacote expõe os binários `vendor/bin/neof` (CLI do framework) e `vendor/bin/neoorm` (CLI dedicada da NeoORM).
-
-### Começando a partir do skeleton de referência
-
-O repositório inclui o diretório `skeleton/` com a estrutura pronta de uma aplicação (`App/`, `Config/`, `public/`, `resources/`, `Tests/`, `neof` e Vite + Tailwind v4).
-
-Para iniciar um projeto novo a partir dele:
+O pacote **`neoframework/skeleton`** entrega a estrutura inicial pronta de uma aplicação (`App/`, `Config/`, `public/`, `resources/`, `Tests/`, `neof` e Vite + Tailwind v4):
 
 ```bash
-git clone --depth 1 https://github.com/DiogoGraciano/NeoFramework.git neo-tmp
-cp -R neo-tmp/skeleton meu-projeto
-rm -rf neo-tmp
+composer create-project neoframework/skeleton meu-projeto
 cd meu-projeto
 ```
 
-Em seguida, ajuste o `composer.json` do seu novo projeto para consumir o pacote publicado no Packagist (removendo o bloco `repositories` local usado dentro do repositório do framework e apontando `require` para `neoframework/neoframework`):
+O comando já instala `neoframework/core` (com a NeoORM) e gera o arquivo `.env` a partir de `.env.example`.
 
-```json
-{
-    "require": {
-        "php": ">=8.4",
-        "neoframework/neoframework": "^2.1"
-    }
-}
-```
+### Em um projeto Composer existente
 
-Instale as dependências e configure o ambiente:
+Instale o núcleo do framework via Composer:
 
 ```bash
-composer install
-cp .env.example .env
+# Core HTTP + NeoORM (recomendado)
+composer require neoframework/core
+
+# Ou apenas a NeoORM de forma standalone
+composer require neoframework/orm
+```
+
+O pacote expõe os binários `vendor/bin/neof` (CLI do framework) e `vendor/bin/neoorm` (CLI dedicada da NeoORM). O pacote guarda-chuva `neoframework/neoframework` também continua disponível trazendo Core + ORM juntos.
+
+### Módulos opcionais
+
+Adicione recursos opcionais conforme a necessidade do projeto — o Composer instala automaticamente o adapter e todas as dependências dele:
+
+```bash
+composer require neoframework/image-gd       # Redimensionamento, EXIF e WebP via GD
+composer require neoframework/opentelemetry  # Traces e métricas OpenTelemetry
+composer require neoframework/roadrunner     # Worker HTTP PSR-7 e SessionBridge
 ```
 
 > [!TIP]
-> Se você estiver apenas explorando ou testando o skeleton **dentro do clone do repositório do NeoFramework**, o `skeleton/composer.json` já aponta para os diretórios locais via path repository — basta rodar `cd skeleton && composer install`.
+> Se você estiver testando o `skeleton/` **dentro do clone do monorepo**, configure o repositório local antes de instalar:
+> `composer config repositories.monorepo '{"type":"path","url":"../packages/*","options":{"symlink":true}}' && composer config minimum-stability dev && composer install`.
 
 O arquivo `.env` guarda apenas valores específicos do ambiente e nunca deve ser versionado. Versione sempre os arquivos PHP em `Config/`.
 
