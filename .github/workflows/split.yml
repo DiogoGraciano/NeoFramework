@@ -60,6 +60,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Executa subtree split e publica no repositório read-only
         if: ${{ inputs.package == '' || inputs.package == matrix.directory }}
