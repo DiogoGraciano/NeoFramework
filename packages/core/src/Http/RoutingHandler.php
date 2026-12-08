@@ -27,6 +27,8 @@ use NeoFramework\Core\RateLimit\RateLimiterInterface;
 use NeoFramework\Core\RateLimit\RateLimitPolicyRegistry;
 use NeoFramework\Core\Routing\Matcher;
 use NeoFramework\Core\Routing\RouteDefinition;
+use NeoFramework\Core\Runtime\SwooleServerRequest;
+use NeoFramework\Core\Runtime\WorkermanServerRequest;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -59,7 +61,13 @@ final class RoutingHandler implements RequestHandlerInterface
         if ($match->status === 'not_found') throw new NotFoundException();
         if ($match->status === 'options') return (new \NeoFramework\Core\Response(204))->withHeader('Allow', implode(', ', $match->allowedMethods));
         if ($match->status === 'method_not_allowed') throw new MethodNotAllowedException($match->allowedMethods);
-        $request = $request->withAttribute(RequestAttributes::ROUTE, $match->route)->withAttribute(RequestAttributes::ROUTE_VARIABLES, $match->variables);
+        $request = ($request instanceof WorkermanServerRequest || $request instanceof SwooleServerRequest)
+            ? $request->withAttributes([
+                RequestAttributes::ROUTE => $match->route,
+                RequestAttributes::ROUTE_VARIABLES => $match->variables,
+            ])
+            : $request->withAttribute(RequestAttributes::ROUTE, $match->route)
+                ->withAttribute(RequestAttributes::ROUTE_VARIABLES, $match->variables);
         $scope = $request->getAttribute(RequestAttributes::SCOPE);
         if ($scope instanceof RequestScopeInterface) { $scope->set(ServerRequestInterface::class, $request); $scope->set(RequestAttributes::ROUTE, $match->route); $scope->set(RequestAttributes::ROUTE_VARIABLES, $match->variables); }
         if (Events::hasListeners()) {
@@ -72,7 +80,7 @@ final class RoutingHandler implements RequestHandlerInterface
             $this->tryAuthenticate($match->route, $request);
         }
 
-        $needsCsrf = $match->route->csrf && !isset(self::SAFE_METHODS[strtoupper($method)]);
+        $needsCsrf = $match->route->csrf && !isset(self::SAFE_METHODS[$method]) && !isset(self::SAFE_METHODS[strtoupper($method)]);
         if ($match->route->middleware === [] && $match->route->rateLimit === null && !$needsCsrf) {
             return ActionHandler::invoke($match->route, $match->variables, $request, $this->container);
         }

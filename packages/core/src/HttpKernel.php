@@ -3,7 +3,6 @@ declare(strict_types=1);
 
 namespace NeoFramework\Core;
 
-use GuzzleHttp\Psr7\Utils;
 use NeoFramework\Core\Auth\AuthContext;
 use NeoFramework\Core\Auth\IdentityInterface;
 use NeoFramework\Core\Config\AppConfig;
@@ -15,11 +14,12 @@ use NeoFramework\Core\Events\Events;
 use NeoFramework\Core\Events\RequestReceived;
 use NeoFramework\Core\Events\ResponseCreated;
 use NeoFramework\Core\Http\MiddlewareResolver;
-use NeoFramework\Core\Http\Pipeline;
+use NeoFramework\Core\Http\MiddlewareStage;
 use NeoFramework\Core\Http\RequestAttributes;
 use NeoFramework\Core\Http\RequestScope;
 use NeoFramework\Core\Http\RequestScopeContext;
 use NeoFramework\Core\Http\RoutingHandler;
+use NeoFramework\Core\Http\StringStream;
 use NeoFramework\Core\Middleware\Cors;
 use NeoFramework\Core\Middleware\DebugToolbarMiddleware;
 use NeoFramework\Core\Middleware\ErrorHandler;
@@ -32,12 +32,13 @@ use Psr\Container\ContainerInterface;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
 
 final class HttpKernel
 {
     private readonly MiddlewareResolver $resolver;
     private readonly RoutingHandler $routingHandler;
-    private readonly Pipeline $pipeline;
+    private ?RequestHandlerInterface $entryHandler = null;
     private readonly EventDispatcherInterface $baseDispatcher;
     private readonly ?TracerInterface $baseTracer;
 
@@ -53,10 +54,23 @@ final class HttpKernel
     ) {
         $this->resolver = new MiddlewareResolver($container);
         $this->routingHandler = new RoutingHandler($matcher, $container, $this->resolver);
-        $this->pipeline = new Pipeline($middleware, $this->resolver, $this->routingHandler);
         $this->baseDispatcher = \NeoFramework\Core\Events\DispatcherFactory::fromContainer($container);
         $tracer = $this->resolveTracer();
         $this->baseTracer = $tracer instanceof NullTracer ? null : $tracer;
+    }
+
+    private function entryHandler(): RequestHandlerInterface
+    {
+        if ($this->entryHandler !== null) {
+            return $this->entryHandler;
+        }
+
+        $handler = $this->routingHandler;
+        for ($i = count($this->middleware) - 1; $i >= 0; $i--) {
+            $handler = new MiddlewareStage($this->resolver->resolve($this->middleware[$i]), $handler);
+        }
+
+        return $this->entryHandler = $handler;
     }
     public static function create(?ContainerInterface $container = null): self
     {
@@ -151,23 +165,27 @@ final class HttpKernel
             memory_reset_peak_usage();
         }
 
-        $scope = new RequestScope();
-        RequestScopeContext::enter($scope);
-        $request = $request->withAttribute(RequestAttributes::SCOPE, $scope);
-        $scope->set(ServerRequestInterface::class, $request);
+        $requestId = $this->requestId($request);
+        $dispatcher = $this->dispatcher();
+        $scopeValues = [
+            'neoframework.request_id' => $requestId,
+            'neoframework.log_context' => ['requestId' => $requestId],
+            Events::KEY => $dispatcher,
+        ];
         // A sessão PHP só é hidratada no escopo quando já está ativa ou foi
         // injetada (ex.: TestClient); fora disso o runtime abre sob demanda.
         $seededSession = $request->getAttribute(RequestAttributes::SESSION);
         if (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION)) {
-            $scope->set('neoframework.session', $_SESSION);
+            $scopeValues['neoframework.session'] = $_SESSION;
         } elseif (is_array($seededSession)) {
-            $scope->set('neoframework.session', $seededSession);
+            $scopeValues['neoframework.session'] = $seededSession;
         }
-        $requestId = $this->requestId($request);
-        $scope->set('neoframework.request_id', $requestId);
-        $scope->set('neoframework.log_context', ['requestId' => $requestId]);
-        $dispatcher = $this->dispatcher();
-        $scope->set(Events::KEY, $dispatcher);
+
+        $scope = new RequestScope($scopeValues);
+        RequestScopeContext::enter($scope);
+        $request = $request->withAttribute(RequestAttributes::SCOPE, $scope);
+        $scope->set(ServerRequestInterface::class, $request);
+
         $hasListeners = !($dispatcher instanceof \NeoFramework\Core\Events\EventDispatcher && $dispatcher->isEmpty());
         $seededIdentity = $request->getAttribute(RequestAttributes::AUTH_IDENTITY);
         if ($seededIdentity instanceof IdentityInterface) {
@@ -184,11 +202,16 @@ final class HttpKernel
             if ($hasListeners) {
                 $dispatcher->dispatch(new RequestReceived($request, $requestId));
             }
-            $response = $this->pipeline->handle($request);
+            $response = ($this->entryHandler ?? $this->entryHandler())->handle($request);
             // O ID acompanha a resposta: sem isso não há como ligar o que o
             // usuário viu ao que ficou no log.
-            $response = $response->withHeader('X-Request-Id', $requestId);
-            if (strtoupper($request->getMethod()) === 'HEAD') $response = $response->withBody(Utils::streamFor(''));
+            $response = $response instanceof Response
+                ? $response->withTrustedHeader('X-Request-Id', 'x-request-id', $requestId)
+                : $response->withHeader('X-Request-Id', $requestId);
+            $method = $request->getMethod();
+            if ($method !== 'GET' && strtoupper($method) === 'HEAD') {
+                $response = $response->withBody(new StringStream(''));
+            }
             if ($span !== null) {
                 $route = $scope->get(RequestAttributes::ROUTE);
                 if ($route instanceof RouteDefinition) {

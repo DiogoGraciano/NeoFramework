@@ -3,14 +3,30 @@ declare(strict_types=1);
 
 namespace NeoFramework\Core\Routing;
 
-final readonly class Matcher
+final class Matcher
 {
-    public function __construct(private array $compiled) {}
+    private readonly bool $hasStaticHost;
+
+    /** @var array<string,array<string,MatchResult>> */
+    private array $staticMatchCache = [];
+
+    public function __construct(private readonly array $compiled)
+    {
+        $this->hasStaticHost = ($compiled['staticHost'] ?? []) !== [];
+    }
 
     public function match(string $method, string $path, ?string $host = null): MatchResult
     {
+        if (!$this->hasStaticHost && isset($this->staticMatchCache[$method][$path])) {
+            return $this->staticMatchCache[$method][$path];
+        }
+
         $method = strtoupper($method);
         $path = self::normalize($path);
+        if (!$this->hasStaticHost && isset($this->staticMatchCache[$method][$path])) {
+            return $this->staticMatchCache[$method][$path];
+        }
+
         $host = self::normalizeHost($host);
 
         foreach ($method === 'HEAD' ? ['HEAD', 'GET'] : [$method] as $candidate) {
@@ -25,7 +41,14 @@ final readonly class Matcher
             }
 
             $record = $this->compiled['static'][$candidate][$path] ?? null;
-            if ($record !== null) return MatchResult::found(RouteDefinition::fromArray($record), $record['defaults'] ?? []);
+            if ($record !== null) {
+                $result = MatchResult::found(RouteDefinition::fromArray($record), $record['defaults'] ?? []);
+                if (!$this->hasStaticHost) {
+                    $this->staticMatchCache[$method][$path] = $result;
+                }
+
+                return $result;
+            }
 
             foreach ($this->compiled['dynamic'][$candidate] ?? [] as $record) {
                 $hostVars = self::hostVariables($record, $host);
@@ -111,6 +134,12 @@ final readonly class Matcher
         if ($host === null || $host === '') return null;
 
         $host = strtolower($host);
+        if ($host[0] === '[') {
+            $end = strpos($host, ']');
+            if ($end !== false) {
+                return substr($host, 0, $end + 1);
+            }
+        }
         $position = strrpos($host, ':');
         // Só corta quando o que vem depois é porta: um IPv6 literal tem vários
         // ":" e nenhum deles separa porta fora de colchetes.

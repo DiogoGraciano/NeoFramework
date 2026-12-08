@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace NeoFramework\Core\Runtime;
 
-use GuzzleHttp\Psr7\UploadedFile;
 use NeoFramework\Core\Application;
 use NeoFramework\Core\Config;
+use NeoFramework\Core\Config\ConfigRepositoryInterface;
+use NeoFramework\Core\Config\HttpConfig;
 use NeoFramework\Core\Config\SessionConfig;
 use NeoFramework\Core\Http\Cookie;
 use NeoFramework\Core\Http\StringStream;
-use NeoFramework\Core\Request;
 use NeoFramework\Core\Session;
 use Throwable;
 
@@ -25,9 +25,12 @@ use Throwable;
  */
 final class WorkermanWorker
 {
-    private const SESSION_ID = '/^[A-Za-z0-9,-]{22,256}$/';
-
     private int $handled = 0;
+    private ?string $sessionName = null;
+    private ?bool $hasWorkermanResponse = null;
+    private ?ConfigRepositoryInterface $cachedConfigRepo = null;
+    /** @var list<string> */
+    private array $cachedTrustedProxies = [];
 
     public function __construct(
         private readonly Application $application,
@@ -43,9 +46,9 @@ final class WorkermanWorker
      *
      * O `Application::boot()` é executado em `onWorkerStart` (após o fork de
      * cada worker) para que cada processo filho mantenha suas próprias conexões
-     * de banco/cache e estado isolado.
+     * de banco, cache e event loop sem compartilhar sockets entre processos.
      *
-     * @param array<string,mixed> $options Propriedades extras atribuídas ao Workerman\Worker (ex.: `name`, `user`, `group`)
+     * @param array<string,mixed> $options Propriedades extras atribuídas ao `Workerman\Worker` (ex.: `name`, `user`, `group`).
      */
     public function serve(
         string $listen = 'http://0.0.0.0:8080',
@@ -64,10 +67,10 @@ final class WorkermanWorker
         $worker = new $workerClass($listen);
         $worker->count = $workers;
         $worker->reusePort = $reusePort;
-        $worker->name = 'neoframework-workerman';
+        $worker->name = 'NeoFramework';
 
-        foreach ($options as $property => $value) {
-            $worker->{$property} = $value;
+        foreach ($options as $key => $value) {
+            $worker->{$key} = $value;
         }
 
         $worker->onWorkerStart = function (): void {
@@ -92,59 +95,72 @@ final class WorkermanWorker
             $target = '/';
         }
 
-        $rawHeaders = method_exists($native, 'header') ? $native->header() : [];
-        $headers = is_array($rawHeaders) ? $rawHeaders : [];
+        if (method_exists($native, 'path') && method_exists($native, 'queryString')) {
+            $path = (string) $native->path();
+            $query = (string) $native->queryString();
+        } else {
+            $qPos = strpos($target, '?');
+            if ($qPos === false) {
+                $path = $target;
+                $query = '';
+            } else {
+                $path = substr($target, 0, $qPos);
+                $query = substr($target, $qPos + 1);
+            }
+        }
 
-        $rawCookies = method_exists($native, 'cookie') ? $native->cookie() : [];
-        $cookies = is_array($rawCookies) ? $rawCookies : [];
+        $rawHost = method_exists($native, 'host')
+            ? (string) $native->host()
+            : (self::readHeader($native, 'host') ?? '127.0.0.1');
+        $parsedHost = RuntimeHttp::parseHostHeader($rawHost, '127.0.0.1');
+        if ($parsedHost === null) {
+            $connection->send($this->createResponse(
+                400,
+                ['Content-Type' => 'text/plain; charset=utf-8'],
+                'Bad Request: Invalid Host header',
+            ));
 
-        $rawQuery = method_exists($native, 'get') ? $native->get() : [];
-        $query = is_array($rawQuery) ? $rawQuery : [];
+            return;
+        }
+        [$host, $port] = $parsedHost;
 
-        $rawPost = method_exists($native, 'post') ? $native->post() : [];
-        $post = is_array($rawPost) ? $rawPost : [];
-
-        $rawFiles = method_exists($native, 'file') ? $native->file() : [];
-        $files = is_array($rawFiles) ? $rawFiles : [];
-
-        $host = (string) ($headers['host'] ?? '127.0.0.1');
-        $scheme = strtolower((string) ($headers['x-forwarded-proto'] ?? 'http')) === 'https' ? 'https' : 'http';
         $remoteAddr = method_exists($connection, 'getRemoteIp') ? (string) $connection->getRemoteIp() : '';
+        $trustedProxies = $this->trustedProxies();
+        $forwardedProto = $trustedProxies !== [] ? self::readHeader($native, 'x-forwarded-proto') : null;
+        $scheme = RuntimeHttp::resolveScheme($forwardedProto, $remoteAddr, $trustedProxies);
+        $protocol = method_exists($native, 'protocolVersion') ? (string) $native->protocolVersion() : '1.1';
 
-        $_SERVER = [
-            'REQUEST_METHOD' => $method,
-            'REQUEST_URI' => $target,
-            'SERVER_PROTOCOL' => 'HTTP/1.1',
-            'HTTP_HOST' => $host,
-            'REMOTE_ADDR' => $remoteAddr,
-        ];
-        $_COOKIE = $cookies;
-
-        $sessionName = session_name();
-        $receivedSession = is_string($sessionName) ? (string) ($cookies[$sessionName] ?? '') : '';
-        $hadIncoming = $receivedSession !== '' && preg_match(self::SESSION_ID, $receivedSession) === 1;
-        if ($hadIncoming) {
-            session_id($receivedSession);
+        $sessionName = $this->sessionName ??= (is_string($n = session_name()) ? $n : '');
+        $receivedSession = '';
+        $hadIncoming = false;
+        if ($sessionName !== '' && method_exists($native, 'cookie')) {
+            $cookieVal = $native->cookie($sessionName);
+            if (is_array($cookieVal)) {
+                $cookieVal = $cookieVal[$sessionName] ?? null;
+            }
+            if (is_string($cookieVal) && $cookieVal !== '' && preg_match(RuntimeHttp::SESSION_ID, $cookieVal) === 1) {
+                $receivedSession = $cookieVal;
+                $hadIncoming = true;
+                $_COOKIE = [$sessionName => $receivedSession];
+                session_id($receivedSession);
+            }
         }
 
         try {
             Session::enableLazyStart();
-            $rawBody = method_exists($native, 'rawBody') ? (string) $native->rawBody() : '';
-            $body = new StringStream($rawBody);
-            $request = new Request($method, $scheme . '://' . $host . $target, $headers, $body, '1.1', $_SERVER);
 
-            if ($cookies !== []) {
-                $request = $request->withCookieParams($cookies);
-            }
-            if ($query !== []) {
-                $request = $request->withQueryParams($query);
-            }
-            if ($post !== []) {
-                $request = $request->withParsedBody($post);
-            }
-            if ($files !== []) {
-                $request = $request->withUploadedFiles(self::normalizeFiles($files));
-            }
+            $request = new WorkermanServerRequest(
+                $native,
+                $method,
+                $scheme,
+                $host,
+                $port,
+                $path === '' ? '/' : $path,
+                $query,
+                $target,
+                $remoteAddr,
+                $protocol,
+            );
 
             $response = $this->application->handle($request);
 
@@ -155,7 +171,7 @@ final class WorkermanWorker
 
             $sessionActive = session_status() === PHP_SESSION_ACTIVE;
             $sessionDestroyed = Session::wasDestroyed();
-            if (($sessionActive || ($sessionDestroyed && $hadIncoming)) && is_string($sessionName)) {
+            if (($sessionActive || ($sessionDestroyed && $hadIncoming)) && $sessionName !== '') {
                 $sessionConfig = SessionConfig::from(Config::repository());
                 $secure = $sessionConfig->secure ?? ($scheme === 'https');
                 $sessionId = $sessionActive ? session_id() : '';
@@ -180,11 +196,15 @@ final class WorkermanWorker
             }
 
             $resBody = $response->getBody();
-            if (!$resBody instanceof StringStream && $resBody->isSeekable()) {
-                $resBody->rewind();
+            if ($resBody instanceof StringStream) {
+                $payload = (string) $resBody;
+            } else {
+                if ($resBody->isSeekable()) {
+                    $resBody->rewind();
+                }
+                $payload = (string) $resBody;
+                $resBody->close();
             }
-            $payload = (string) $resBody;
-            $resBody->close();
 
             $connection->send($this->createResponse($response->getStatusCode(), $outHeaders, $payload));
         } catch (Throwable $error) {
@@ -198,13 +218,14 @@ final class WorkermanWorker
             Session::disableLazyStart();
             if (session_status() === PHP_SESSION_ACTIVE) {
                 session_write_close();
-            }
-            if ($hadIncoming || session_id() !== '') {
+                $_SESSION = [];
+                session_id('');
+            } elseif ($hadIncoming) {
                 session_id('');
             }
-            $_SESSION = [];
-            $_COOKIE = [];
-            $_SERVER = [];
+            if ($hadIncoming) {
+                $_COOKIE = [];
+            }
 
             $this->handled++;
             if ($this->gcEvery > 0 && ($this->handled % $this->gcEvery) === 0) {
@@ -213,13 +234,51 @@ final class WorkermanWorker
         }
     }
 
+    /** @return list<string> */
+    private function trustedProxies(): array
+    {
+        $repo = Config::repository();
+        if ($this->cachedConfigRepo !== $repo) {
+            $this->cachedTrustedProxies = HttpConfig::from($repo)->trustedProxies;
+            $this->cachedConfigRepo = $repo;
+        }
+
+        return $this->cachedTrustedProxies;
+    }
+
+    private static function readHeader(object $native, string $lowerName): ?string
+    {
+        if (!method_exists($native, 'header')) {
+            return null;
+        }
+        $val = $native->header($lowerName);
+        if (is_string($val)) {
+            return $val;
+        }
+        if (is_array($val)) {
+            if ($val !== [] && array_is_list($val)) {
+                return implode(', ', array_map('strval', $val));
+            }
+            foreach ($val as $k => $v) {
+                if (is_string($k) && strtolower($k) === $lowerName) {
+                    return is_string($v) ? $v : null;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /**
      * @param array<string,string|list<string>> $headers
      */
     private function createResponse(int $status, array $headers, string $body): object
     {
         $responseClass = 'Workerman\\Protocols\\Http\\Response';
-        if (class_exists($responseClass)) {
+        if ($this->hasWorkermanResponse === null) {
+            $this->hasWorkermanResponse = class_exists($responseClass);
+        }
+        if ($this->hasWorkermanResponse && class_exists($responseClass)) {
             return new $responseClass($status, $headers, $body);
         }
 
@@ -236,47 +295,25 @@ final class WorkermanWorker
      */
     private static function appendHeader(array $headers, string $name, string $value): array
     {
-        if (!isset($headers[$name])) {
+        $lower = strtolower($name);
+        $targetKey = $name;
+        foreach (array_keys($headers) as $existingKey) {
+            if (strtolower($existingKey) === $lower) {
+                $targetKey = $existingKey;
+                break;
+            }
+        }
+
+        if (!isset($headers[$targetKey])) {
             $headers[$name] = $value;
 
             return $headers;
         }
 
-        $existing = is_array($headers[$name]) ? $headers[$name] : [$headers[$name]];
+        $existing = is_array($headers[$targetKey]) ? $headers[$targetKey] : [$headers[$targetKey]];
         $existing[] = $value;
-        $headers[$name] = $existing;
+        $headers[$targetKey] = $existing;
 
         return $headers;
-    }
-
-    /**
-     * Converte o formato de arquivos do Workerman (`tmp_name`, `size`, `error`, `name`, `type`)
-     * para instâncias PSR-7 `UploadedFile`.
-     *
-     * @param array<string,mixed> $files
-     * @return array<string,mixed>
-     */
-    private static function normalizeFiles(array $files): array
-    {
-        $normalized = [];
-
-        foreach ($files as $key => $spec) {
-            if (!is_array($spec)) {
-                continue;
-            }
-            if (isset($spec['tmp_name']) && is_string($spec['tmp_name'])) {
-                $normalized[$key] = new UploadedFile(
-                    $spec['tmp_name'],
-                    isset($spec['size']) ? (int) $spec['size'] : null,
-                    isset($spec['error']) ? (int) $spec['error'] : UPLOAD_ERR_OK,
-                    isset($spec['name']) ? (string) $spec['name'] : null,
-                    isset($spec['type']) ? (string) $spec['type'] : null,
-                );
-            } else {
-                $normalized[$key] = self::normalizeFiles($spec);
-            }
-        }
-
-        return $normalized;
     }
 }

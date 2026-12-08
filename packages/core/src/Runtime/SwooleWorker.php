@@ -1,13 +1,16 @@
 <?php
+
 declare(strict_types=1);
 
 namespace NeoFramework\Core\Runtime;
 
 use NeoFramework\Core\Application;
 use NeoFramework\Core\Config;
+use NeoFramework\Core\Config\ConfigRepositoryInterface;
+use NeoFramework\Core\Config\HttpConfig;
 use NeoFramework\Core\Config\SessionConfig;
 use NeoFramework\Core\Http\Cookie;
-use NeoFramework\Core\Request;
+use NeoFramework\Core\Http\StringStream;
 use NeoFramework\Core\Session;
 use Throwable;
 
@@ -15,9 +18,14 @@ use Throwable;
  * Adapter reutilizável para rodar o NeoFramework sobre Swoole HTTP Server
  * em modo worker sequencial (sem interleaving de sessão/superglobais).
  */
-final readonly class SwooleWorker
+final class SwooleWorker
 {
-    public function __construct(private Application $application)
+    private ?string $sessionName = null;
+    private ?ConfigRepositoryInterface $cachedConfigRepo = null;
+    /** @var list<string> */
+    private array $cachedTrustedProxies = [];
+
+    public function __construct(private readonly Application $application)
     {
     }
 
@@ -56,77 +64,118 @@ final readonly class SwooleWorker
     {
         $server = is_array($native->server ?? null) ? $native->server : [];
         $headers = is_array($native->header ?? null) ? $native->header : [];
-        $cookies = is_array($native->cookie ?? null) ? $native->cookie : [];
-        $query = is_array($native->get ?? null) ? $native->get : [];
-        $post = is_array($native->post ?? null) ? $native->post : null;
 
         $method = (string) ($server['request_method'] ?? 'GET');
-        $target = (string) ($server['request_uri'] ?? '/');
-        if (($server['query_string'] ?? '') !== '') {
-            $target .= '?' . $server['query_string'];
+        $path = (string) ($server['request_uri'] ?? '/');
+        if ($path === '') {
+            $path = '/';
         }
-        $host = (string) ($headers['host'] ?? 'swoole');
-        $scheme = strtolower((string) ($headers['x-forwarded-proto'] ?? 'http')) === 'https' ? 'https' : 'http';
+        $query = (string) ($server['query_string'] ?? '');
+        $target = $query !== '' ? $path . '?' . $query : $path;
+
+        $rawHost = isset($headers['host']) ? (string) $headers['host'] : 'swoole';
+        $parsedHost = RuntimeHttp::parseHostHeader($rawHost, 'swoole');
+        if ($parsedHost === null) {
+            $out->status(400);
+            $out->header('Content-Type', 'text/plain; charset=utf-8');
+            $out->end('Bad Request: Invalid Host header');
+
+            return;
+        }
+        [$host, $port] = $parsedHost;
+
         $remoteAddr = (string) ($server['remote_addr'] ?? '');
+        $trustedProxies = $this->trustedProxies();
+        $forwardedProto = $trustedProxies !== [] && isset($headers['x-forwarded-proto'])
+            ? (string) $headers['x-forwarded-proto']
+            : null;
+        $scheme = RuntimeHttp::resolveScheme($forwardedProto, $remoteAddr, $trustedProxies);
 
-        $_SERVER = [
-            'REQUEST_METHOD' => $method,
-            'REQUEST_URI' => $target,
-            'SERVER_PROTOCOL' => 'HTTP/1.1',
-            'HTTP_HOST' => $host,
-            'REMOTE_ADDR' => $remoteAddr,
-        ];
-        $_COOKIE = $cookies;
+        $rawProtocol = (string) ($server['server_protocol'] ?? 'HTTP/1.1');
+        $protocol = str_starts_with($rawProtocol, 'HTTP/') ? substr($rawProtocol, 5) : '1.1';
 
-        $sessionName = session_name();
-        $receivedSession = (string) ($cookies[$sessionName] ?? '');
-        $hadIncoming = $receivedSession !== '' && preg_match('/^[A-Za-z0-9,-]{22,256}$/', $receivedSession) === 1;
-        if ($hadIncoming) {
-            session_id($receivedSession);
+        $sessionName = $this->sessionName ??= (is_string($n = session_name()) ? $n : '');
+        $receivedSession = '';
+        $hadIncoming = false;
+        $cookies = $native->cookie ?? null;
+        if ($sessionName !== '' && is_array($cookies) && isset($cookies[$sessionName])) {
+            $candidate = (string) $cookies[$sessionName];
+            if ($candidate !== '' && preg_match(RuntimeHttp::SESSION_ID, $candidate) === 1) {
+                $receivedSession = $candidate;
+                $hadIncoming = true;
+                $_COOKIE = [$sessionName => $receivedSession];
+                session_id($receivedSession);
+            }
         }
 
         try {
             Session::enableLazyStart();
-            $rawBody = method_exists($native, 'rawContent') ? (string) ($native->rawContent() ?: '') : '';
-            $request = (new Request($method, $scheme . '://' . $host . $target, $headers, $rawBody, '1.1', $_SERVER))
-                ->withCookieParams($cookies)
-                ->withQueryParams($query)
-                ->withParsedBody($post);
+
+            $request = new SwooleServerRequest(
+                $native,
+                $headers,
+                $method,
+                $scheme,
+                $host,
+                $port,
+                $path,
+                $query,
+                $target,
+                $remoteAddr,
+                $protocol,
+            );
 
             $response = $this->application->handle($request);
 
             $out->status($response->getStatusCode());
+            /** @var list<string> $setCookies */
+            $setCookies = [];
             foreach ($response->getHeaders() as $name => $values) {
-                $out->header($name, implode(', ', $values));
+                if (strtolower($name) === 'set-cookie') {
+                    foreach ($values as $cookieVal) {
+                        $setCookies[] = $cookieVal;
+                    }
+                    continue;
+                }
+                $out->header($name, count($values) === 1 ? $values[0] : implode(', ', $values));
             }
 
             $sessionActive = session_status() === PHP_SESSION_ACTIVE;
             $sessionDestroyed = Session::wasDestroyed();
-            if ($sessionActive || ($sessionDestroyed && $hadIncoming)) {
+            if (($sessionActive || ($sessionDestroyed && $hadIncoming)) && $sessionName !== '') {
                 $sessionConfig = SessionConfig::from(Config::repository());
                 $secure = $sessionConfig->secure ?? ($scheme === 'https');
                 $sessionId = $sessionActive ? session_id() : '';
 
                 if ($sessionActive && $sessionId !== '' && $sessionId !== $receivedSession) {
-                    $cookie = new Cookie(
+                    $setCookies[] = (new Cookie(
                         name: $sessionName,
                         value: $sessionId,
                         path: '/',
                         secure: $secure,
                         httpOnly: $sessionConfig->httpOnly,
                         sameSite: $sessionConfig->sameSite,
-                    );
-                    $out->header('Set-Cookie', $cookie->toHeader());
+                    ))->toHeader();
                 } elseif ($sessionDestroyed && $hadIncoming) {
-                    $out->header('Set-Cookie', Cookie::expiring($sessionName, '/', null, $secure)->toHeader());
+                    $setCookies[] = Cookie::expiring($sessionName, '/', null, $secure)->toHeader();
                 }
             }
 
-            $body = $response->getBody();
-            if ($body->isSeekable()) {
-                $body->rewind();
+            if ($setCookies !== []) {
+                $out->header('Set-Cookie', count($setCookies) === 1 ? $setCookies[0] : $setCookies);
             }
-            $out->end((string) $body);
+
+            $body = $response->getBody();
+            if ($body instanceof StringStream) {
+                $payload = (string) $body;
+            } else {
+                if ($body->isSeekable()) {
+                    $body->rewind();
+                }
+                $payload = (string) $body;
+                $body->close();
+            }
+            $out->end($payload);
         } catch (Throwable $error) {
             error_log('NeoFramework Swoole request failed: ' . $error->getMessage());
             $out->status(500);
@@ -136,13 +185,26 @@ final readonly class SwooleWorker
             Session::disableLazyStart();
             if (session_status() === PHP_SESSION_ACTIVE) {
                 session_write_close();
-            }
-            if ($hadIncoming || session_id() !== '') {
+                $_SESSION = [];
+                session_id('');
+            } elseif ($hadIncoming) {
                 session_id('');
             }
-            $_SESSION = [];
-            $_COOKIE = [];
-            $_SERVER = [];
+            if ($hadIncoming) {
+                $_COOKIE = [];
+            }
         }
+    }
+
+    /** @return list<string> */
+    private function trustedProxies(): array
+    {
+        $repo = Config::repository();
+        if ($this->cachedConfigRepo !== $repo) {
+            $this->cachedTrustedProxies = HttpConfig::from($repo)->trustedProxies;
+            $this->cachedConfigRepo = $repo;
+        }
+
+        return $this->cachedTrustedProxies;
     }
 }

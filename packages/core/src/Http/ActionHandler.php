@@ -41,6 +41,8 @@ final class ActionHandler implements RequestHandlerInterface
      * }>
      */
     private static array $metaCache = [];
+    /** @var \WeakMap<\DI\Container,array<string,Controller>>|null */
+    private static ?\WeakMap $controllerCache = null;
     private static ?Request $emptyRequest = null;
 
     public function __construct(
@@ -57,9 +59,38 @@ final class ActionHandler implements RequestHandlerInterface
     /** @param array<string,string> $variables */
     public static function invoke(RouteDefinition $route, array $variables, ServerRequestInterface $request, ContainerInterface $container): ResponseInterface
     {
-        $controller = $container->get($route->controller);
-        if (!$controller instanceof Controller) throw new \LogicException("{$route->controller} deve estender Controller.");
-        $controller->setRequest($request)->setResponse(new Response());
+        $diContainer = $container instanceof \NeoFramework\Core\Container
+            ? $container->load()
+            : ($container instanceof \DI\Container ? $container : null);
+
+        if ($diContainer !== null) {
+            $cache = self::$controllerCache ??= new \WeakMap();
+            $containerMap = $cache[$diContainer] ?? [];
+            if (isset($containerMap[$route->controller])) {
+                $controller = $containerMap[$route->controller];
+            } else {
+                // Checa ANTES de `get()`: o PHP-DI adiciona o entry a `resolvedEntries`
+                // após a primeira resolução, o que faria `getKnownEntryNames()` inclui-lo.
+                $isExplicit = in_array($route->controller, $diContainer->getKnownEntryNames(), true);
+                $resolved = $diContainer->get($route->controller);
+                if (!$resolved instanceof Controller) throw new \LogicException("{$route->controller} deve estender Controller.");
+                $controller = $resolved;
+                // Só cacheia controllers autowired (sem definição explícita no container),
+                // preservando fábricas customizadas (`DI\factory`) e invalidando automaticamente
+                // no `Container::reset()` porque o `WeakMap` é indexado pelo `DI\Container` real.
+                if (!$isExplicit) {
+                    $containerMap[$route->controller] = $controller;
+                    $cache[$diContainer] = $containerMap;
+                }
+            }
+        } else {
+            $resolved = $container->get($route->controller);
+            if (!$resolved instanceof Controller) throw new \LogicException("{$route->controller} deve estender Controller.");
+            $controller = $resolved;
+        }
+
+        $controller->setRequest($request);
+        $defaultResponse = $controller->getResponse();
 
         try {
             $meta = self::metadata($controller::class, $route->action);
@@ -120,7 +151,15 @@ final class ActionHandler implements RequestHandlerInterface
 
             return ResponseNormalizer::normalize($result, $controller);
         } finally {
-            $controller->setRequest(self::$emptyRequest ??= new Request())->setResponse(new Response());
+            $controller->setRequest(self::$emptyRequest ??= new Request());
+            if (
+                $controller->getResponse() !== $defaultResponse
+                || $defaultResponse->getContent() !== ''
+                || $defaultResponse->getHeaders() !== []
+                || $defaultResponse->getStatusCode() !== 200
+            ) {
+                $controller->setResponse(new Response());
+            }
         }
     }
 

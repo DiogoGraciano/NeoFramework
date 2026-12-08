@@ -54,6 +54,53 @@ final class Request extends ServerRequest
         return $request;
     }
 
+    /**
+     * Converte qualquer `ServerRequestInterface` PSR-7 (ex.: `WorkermanServerRequest`,
+     * `SwooleServerRequest` ou Nyholm no RoadRunner) em `NeoFramework\Core\Request`.
+     * Usado sob demanda apenas quando o código pede a classe concreta `Request`.
+     */
+    public static function fromPsr7(ServerRequestInterface $request): self
+    {
+        if ($request instanceof self) {
+            return $request;
+        }
+
+        $converted = new self(
+            $request->getMethod(),
+            $request->getUri(),
+            $request->getHeaders(),
+            $request->getBody(),
+            $request->getProtocolVersion(),
+            $request->getServerParams(),
+        );
+
+        $cookies = $request->getCookieParams();
+        if ($cookies !== []) {
+            $converted = $converted->withCookieParams($cookies);
+        }
+
+        $query = $request->getQueryParams();
+        if ($query !== []) {
+            $converted = $converted->withQueryParams($query);
+        }
+
+        $parsedBody = $request->getParsedBody();
+        if ($parsedBody !== null) {
+            $converted = $converted->withParsedBody($parsedBody);
+        }
+
+        $files = $request->getUploadedFiles();
+        if ($files !== []) {
+            $converted = $converted->withUploadedFiles($files);
+        }
+
+        foreach ($request->getAttributes() as $name => $value) {
+            $converted = $converted->withAttribute($name, $value);
+        }
+
+        return $converted;
+    }
+
     public static function isXmlHttpRequest(?ServerRequestInterface $request = null): bool
     {
         $value = $request?->getHeaderLine('X-Requested-With') ?? (string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '');

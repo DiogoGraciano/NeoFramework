@@ -70,13 +70,12 @@ abstract class Controller
 
     protected function req(): Request
     {
-        if (!$this->request instanceof Request) throw new \LogicException('A requisição atual não é uma instância de NeoFramework Request.');
-        return $this->request;
+        return $this->request instanceof Request ? $this->request : Request::fromPsr7($this->request);
     }
 
     protected function json(mixed $data, int $status = 200): Response { return Response::fromJson($data, $status); }
-    protected function html(string|Layout $content, int $status = 200): Response { return (new Response())->html($content, $status); }
-    protected function text(string $content, int $status = 200): Response { return (new Response())->text($content, $status); }
+    protected function html(string|Layout $content, int $status = 200): Response { return Response::fromHtml($content, $status); }
+    protected function text(string $content, int $status = 200): Response { return Response::fromText($content, $status); }
     protected function redirect(string $path, int $status = 302): Response { return (new Response())->go($path, $status); }
     protected function redirectTo(string $url, int $status = 302): Response { return (new Response())->goToSite($url, $status); }
 }

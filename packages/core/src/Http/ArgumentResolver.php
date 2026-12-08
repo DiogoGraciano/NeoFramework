@@ -7,6 +7,7 @@ use NeoFramework\Core\Attributes\CurrentUser;
 use NeoFramework\Core\Auth\AuthContext;
 use NeoFramework\Core\Exceptions\BadRequestException;
 use NeoFramework\Core\Exceptions\UnauthorizedException;
+use NeoFramework\Core\Request;
 use NeoFramework\Core\Validation\ValidatorInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Http\Message\ServerRequestInterface;
@@ -28,6 +29,7 @@ final class ArgumentResolver
             }
             if (array_key_exists($name, $variables)) { $arguments[] = self::cast($variables[$name], $type instanceof ReflectionNamedType ? $type->getName() : null, $name); continue; }
             if ($type instanceof ReflectionNamedType && !$type->isBuiltin() && is_a($request, $type->getName())) { $arguments[] = $request; continue; }
+            if ($type instanceof ReflectionNamedType && !$type->isBuiltin() && $type->getName() === Request::class) { $arguments[] = Request::fromPsr7($request); continue; }
             if ($type instanceof ReflectionNamedType && !$type->isBuiltin() && self::isExplicitlyBound($container, $type->getName())) { $arguments[] = $container->get($type->getName()); continue; }
             if ($type instanceof ReflectionNamedType && !$type->isBuiltin() && DtoBinder::supports($type->getName())) { $arguments[] = DtoBinder::bind($type->getName(), $request, $variables, self::validator($container)); continue; }
             if ($type instanceof ReflectionNamedType && !$type->isBuiltin() && $container->has($type->getName())) { $arguments[] = $container->get($type->getName()); continue; }

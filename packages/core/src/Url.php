@@ -50,6 +50,11 @@ final class Url
 
     public static function getUriQuery(): string
     {
+        $request = self::currentRequest();
+        if ($request !== null) {
+            return $request->getUri()->getQuery();
+        }
+
         return $_SERVER['QUERY_STRING'] ?? '';
     }
 
