@@ -1,0 +1,506 @@
+[
+  {
+    "name": "webman",
+    "peak_rps": 470313.41,
+    "peak_c": 512,
+    "peak_avg_ms": 0.552,
+    "peak_p99_ms": 1.09,
+    "runs": {
+      "16": {
+        "rps": 439478.22,
+        "avg_ms": 0.033,
+        "p50_ms": 0.031,
+        "p99_ms": 0.071,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 455793.69,
+        "avg_ms": 0.085,
+        "p50_ms": 0.071,
+        "p99_ms": 0.165,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 464852.98,
+        "avg_ms": 0.287,
+        "p50_ms": 0.272,
+        "p99_ms": 0.581,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 470313.41,
+        "avg_ms": 0.552,
+        "p50_ms": 0.539,
+        "p99_ms": 1.09,
+        "socket_errors": null,
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nContent-Type: application/json\nConnection: keep-alive\nContent-Length: 27"
+  },
+  {
+    "name": "neoframework-swoole",
+    "peak_rps": 226463.68,
+    "peak_c": 512,
+    "peak_avg_ms": 2.14,
+    "peak_p99_ms": 8.04,
+    "runs": {
+      "16": {
+        "rps": 116950.38,
+        "avg_ms": 0.142,
+        "p50_ms": 0.119,
+        "p99_ms": 0.429,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 199793.07,
+        "avg_ms": 0.329,
+        "p50_ms": 0.252,
+        "p99_ms": 1.18,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 222673.33,
+        "avg_ms": 1.1,
+        "p50_ms": 0.91,
+        "p99_ms": 3.59,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 226463.68,
+        "avg_ms": 2.14,
+        "p50_ms": 1.76,
+        "p99_ms": 8.04,
+        "socket_errors": null,
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nContent-Type: application/json; charset=UTF-8\nX-Request-Id: c4a98bfa0cd4281aacb21ebae7e07e06\nServer: swoole-http-server\nDate: Tue, 08 Dec 2026 13:07:21 GMT\nConnection: keep-alive\nContent-Length: 27"
+  },
+  {
+    "name": "php-raw-frankenphp",
+    "peak_rps": 93502.65,
+    "peak_c": 512,
+    "peak_avg_ms": 6.43,
+    "peak_p99_ms": 27.77,
+    "runs": {
+      "16": {
+        "rps": 80116.86,
+        "avg_ms": 0.196,
+        "p50_ms": 0.174,
+        "p99_ms": 0.484,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 90213.48,
+        "avg_ms": 0.723,
+        "p50_ms": 0.642,
+        "p99_ms": 2.18,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 91556.99,
+        "avg_ms": 3.21,
+        "p50_ms": 2.51,
+        "p99_ms": 13.4,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 93502.65,
+        "avg_ms": 6.43,
+        "p50_ms": 4.89,
+        "p99_ms": 27.77,
+        "socket_errors": null,
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nContent-Type: application/json\nServer: FrankenPHP Caddy\nDate: Tue, 08 Dec 2026 12:40:45 GMT\nContent-Length: 27"
+  },
+  {
+    "name": "slim-frankenphp",
+    "peak_rps": 66259.3,
+    "peak_c": 512,
+    "peak_avg_ms": 9.01,
+    "peak_p99_ms": 36.99,
+    "runs": {
+      "16": {
+        "rps": 58093.06,
+        "avg_ms": 0.271,
+        "p50_ms": 0.248,
+        "p99_ms": 0.583,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 62290.2,
+        "avg_ms": 1.03,
+        "p50_ms": 0.95,
+        "p99_ms": 2.84,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 64535.75,
+        "avg_ms": 4.29,
+        "p50_ms": 3.67,
+        "p99_ms": 14.87,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 66259.3,
+        "avg_ms": 9.01,
+        "p50_ms": 6.82,
+        "p99_ms": 36.99,
+        "socket_errors": null,
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nContent-Type: application/json\nServer: FrankenPHP Caddy\nDate: Tue, 08 Dec 2026 12:42:12 GMT\nContent-Length: 27"
+  },
+  {
+    "name": "neoframework-frankenphp",
+    "peak_rps": 62240.73,
+    "peak_c": 512,
+    "peak_avg_ms": 9.36,
+    "peak_p99_ms": 37.01,
+    "runs": {
+      "16": {
+        "rps": 53972.88,
+        "avg_ms": 0.292,
+        "p50_ms": 0.267,
+        "p99_ms": 0.62,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 58657.54,
+        "avg_ms": 1.1,
+        "p50_ms": 1.02,
+        "p99_ms": 2.92,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 59557.42,
+        "avg_ms": 4.65,
+        "p50_ms": 4.0,
+        "p99_ms": 15.85,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 62240.73,
+        "avg_ms": 9.36,
+        "p50_ms": 7.34,
+        "p99_ms": 37.01,
+        "socket_errors": null,
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nContent-Type: application/json; charset=UTF-8\nServer: FrankenPHP Caddy\nX-Request-Id: 95395f6ddaa817c3394c215331ceecea\nDate: Tue, 08 Dec 2026 13:08:05 GMT\nContent-Length: 27"
+  },
+  {
+    "name": "symfony-frankenphp",
+    "peak_rps": 46793.47,
+    "peak_c": 512,
+    "peak_avg_ms": 11.59,
+    "peak_p99_ms": 38.88,
+    "runs": {
+      "16": {
+        "rps": 39078.11,
+        "avg_ms": 0.403,
+        "p50_ms": 0.369,
+        "p99_ms": 0.838,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 41613.72,
+        "avg_ms": 1.53,
+        "p50_ms": 1.44,
+        "p99_ms": 3.8,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 43835.18,
+        "avg_ms": 6.18,
+        "p50_ms": 5.31,
+        "p99_ms": 19.7,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 46793.47,
+        "avg_ms": 11.59,
+        "p50_ms": 9.73,
+        "p99_ms": 38.88,
+        "socket_errors": null,
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nCache-Control: no-cache, private\nContent-Type: application/json\nDate: Tue, 08 Dec 2026 12:45:53 GMT\nServer: FrankenPHP Caddy\nContent-Length: 27"
+  },
+  {
+    "name": "neoframework-roadrunner",
+    "peak_rps": 46633.37,
+    "peak_c": 512,
+    "peak_avg_ms": 10.88,
+    "peak_p99_ms": 12.69,
+    "runs": {
+      "16": {
+        "rps": 41410.42,
+        "avg_ms": 0.375,
+        "p50_ms": 0.343,
+        "p99_ms": 0.715,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 46208.12,
+        "avg_ms": 1.35,
+        "p50_ms": 1.32,
+        "p99_ms": 2.08,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 46402.56,
+        "avg_ms": 5.47,
+        "p50_ms": 5.38,
+        "p99_ms": 6.74,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 46633.37,
+        "avg_ms": 10.88,
+        "p50_ms": 10.74,
+        "p99_ms": 12.69,
+        "socket_errors": null,
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nContent-Type: application/json; charset=UTF-8\nX-Request-Id: 12ee54fa89dd985dae02409701268ff9\nDate: Tue, 08 Dec 2026 13:08:48 GMT\nTransfer-Encoding: chunked"
+  },
+  {
+    "name": "slim-fpm",
+    "peak_rps": 44914.95,
+    "peak_c": 256,
+    "peak_avg_ms": 30.19,
+    "peak_p99_ms": 1060.0,
+    "runs": {
+      "16": {
+        "rps": 40008.85,
+        "avg_ms": 0.407,
+        "p50_ms": 0.347,
+        "p99_ms": 0.793,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 44340.93,
+        "avg_ms": 116.11,
+        "p50_ms": 0.841,
+        "p99_ms": 710.46,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 44914.95,
+        "avg_ms": 30.19,
+        "p50_ms": 0.659,
+        "p99_ms": 1060.0,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 270",
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 44780.29,
+        "avg_ms": 17.46,
+        "p50_ms": 0.654,
+        "p99_ms": 753.53,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 266",
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nServer: nginx\nDate: Tue, 08 Dec 2026 12:47:53 GMT\nContent-Type: application/json\nTransfer-Encoding: chunked\nConnection: keep-alive"
+  },
+  {
+    "name": "neoframework-fpm",
+    "peak_rps": 17651.28,
+    "peak_c": 64,
+    "peak_avg_ms": 265.92,
+    "peak_p99_ms": 1760.0,
+    "runs": {
+      "16": {
+        "rps": 16135.25,
+        "avg_ms": 2.56,
+        "p50_ms": 0.87,
+        "p99_ms": 2.43,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 17651.28,
+        "avg_ms": 265.92,
+        "p50_ms": 2.08,
+        "p99_ms": 1760.0,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 6",
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 17612.88,
+        "avg_ms": 13.93,
+        "p50_ms": 1.69,
+        "p99_ms": 554.41,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 101",
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 17407.0,
+        "avg_ms": 5.53,
+        "p50_ms": 1.69,
+        "p99_ms": 4.23,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 109",
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nServer: nginx\nDate: Tue, 08 Dec 2026 13:09:32 GMT\nContent-Type: application/json; charset=UTF-8\nTransfer-Encoding: chunked\nConnection: keep-alive\nX-Request-Id: 12c29aff6363a2fdd8894c9d017d4399"
+  },
+  {
+    "name": "laravel-frankenphp",
+    "peak_rps": 16612.05,
+    "peak_c": 512,
+    "peak_avg_ms": 30.61,
+    "peak_p99_ms": 35.76,
+    "runs": {
+      "16": {
+        "rps": 14573.36,
+        "avg_ms": 1.09,
+        "p50_ms": 1.0,
+        "p99_ms": 2.04,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 16446.98,
+        "avg_ms": 3.87,
+        "p50_ms": 3.73,
+        "p99_ms": 6.9,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 16374.6,
+        "avg_ms": 15.51,
+        "p50_ms": 15.33,
+        "p99_ms": 19.73,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 16612.05,
+        "avg_ms": 30.61,
+        "p50_ms": 30.38,
+        "p99_ms": 35.76,
+        "socket_errors": null,
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nCache-Control: no-cache, private\nContent-Type: application/json\nDate: Tue, 08 Dec 2026 12:52:40 GMT\nServer: FrankenPHP Caddy\nContent-Length: 27"
+  },
+  {
+    "name": "symfony-fpm",
+    "peak_rps": 16212.4,
+    "peak_c": 256,
+    "peak_avg_ms": 13.78,
+    "peak_p99_ms": 500.39,
+    "runs": {
+      "16": {
+        "rps": 14740.82,
+        "avg_ms": 2.96,
+        "p50_ms": 0.95,
+        "p99_ms": 52.89,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 16204.31,
+        "avg_ms": 181.35,
+        "p50_ms": 2.04,
+        "p99_ms": 1800.0,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 46",
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 16212.4,
+        "avg_ms": 13.78,
+        "p50_ms": 1.83,
+        "p99_ms": 500.39,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 97",
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 15947.19,
+        "avg_ms": 8.49,
+        "p50_ms": 1.83,
+        "p99_ms": 5.14,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 94",
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nServer: nginx\nContent-Type: application/json\nTransfer-Encoding: chunked\nConnection: keep-alive\nCache-Control: no-cache, private\nDate: Tue, 08 Dec 2026 12:49:21 GMT"
+  },
+  {
+    "name": "laravel-fpm",
+    "peak_rps": 7772.82,
+    "peak_c": 64,
+    "peak_avg_ms": 20.27,
+    "peak_p99_ms": 724.68,
+    "runs": {
+      "16": {
+        "rps": 7520.37,
+        "avg_ms": 2.5,
+        "p50_ms": 1.99,
+        "p99_ms": 3.89,
+        "socket_errors": null,
+        "non2xx": 0
+      },
+      "64": {
+        "rps": 7772.82,
+        "avg_ms": 20.27,
+        "p50_ms": 3.93,
+        "p99_ms": 724.68,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 47",
+        "non2xx": 0
+      },
+      "256": {
+        "rps": 7726.3,
+        "avg_ms": 10.73,
+        "p50_ms": 3.86,
+        "p99_ms": 10.77,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 44",
+        "non2xx": 0
+      },
+      "512": {
+        "rps": 7677.12,
+        "avg_ms": 7.03,
+        "p50_ms": 3.82,
+        "p99_ms": 9.07,
+        "socket_errors": "Socket errors: connect 0, read 0, write 0, timeout 48",
+        "non2xx": 0
+      }
+    },
+    "headers": "HTTP/1.1 200 OK\nServer: nginx\nContent-Type: application/json\nTransfer-Encoding: chunked\nConnection: keep-alive\nCache-Control: no-cache, private\nDate: Tue, 08 Dec 2026 12:50:05 GMT"
+  }
+]

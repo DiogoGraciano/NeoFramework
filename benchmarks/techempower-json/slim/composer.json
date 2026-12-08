@@ -1,0 +1,11 @@
+{
+    "require": {
+        "slim/slim": "^4.14",
+        "nyholm/psr7": "^1.8",
+        "nyholm/psr7-server": "^1.1"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "classmap-authoritative": true
+    }
+}

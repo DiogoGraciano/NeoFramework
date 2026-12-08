@@ -1,0 +1,25 @@
+FROM php:8.4-fpm-alpine
+
+RUN apk add --no-cache nginx
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY shared/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-bench.conf
+COPY shared/nginx.conf /etc/nginx/nginx.conf
+COPY shared/fpm-entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+ENV APP_ENV=prod
+ENV APP_DEBUG=0
+
+WORKDIR /app
+RUN composer create-project --no-interaction --prefer-dist symfony/skeleton:"^7.4" .
+
+COPY symfony/JsonController.php /app/src/Controller/JsonController.php
+
+RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
+    && php bin/console cache:clear --env=prod --no-debug \
+    && php bin/console cache:warmup --env=prod --no-debug \
+    && chmod -R 777 /app/var
+
+EXPOSE 8080
+CMD ["/usr/local/bin/entrypoint.sh"]

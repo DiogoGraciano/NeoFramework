@@ -1,0 +1,15 @@
+FROM php:8.4-fpm-alpine
+
+RUN apk add --no-cache nginx
+COPY benchmarks/techempower-json/shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY benchmarks/techempower-json/shared/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-bench.conf
+COPY benchmarks/techempower-json/shared/nginx.conf /etc/nginx/nginx.conf
+COPY benchmarks/techempower-json/shared/fpm-entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+WORKDIR /app
+COPY --from=bench-neoframework-frankenphp:latest /app /app
+COPY benchmarks/techempower-json/neoframework/public/index-fpm.php /app/public/index.php
+
+EXPOSE 8080
+CMD ["/usr/local/bin/entrypoint.sh"]

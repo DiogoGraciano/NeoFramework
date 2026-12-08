@@ -1,0 +1,8 @@
+FROM bench-neoframework-swoole:latest
+
+WORKDIR /app
+RUN rm -rf /app/*
+COPY --from=full-neoframework-frankenphp:latest /app /app
+
+EXPOSE 8080
+CMD ["php", "/app/worker-swoole.php"]

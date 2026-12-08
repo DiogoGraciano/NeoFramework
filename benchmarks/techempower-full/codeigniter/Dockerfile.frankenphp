@@ -1,0 +1,24 @@
+FROM dunglas/frankenphp:1-php8.4-alpine
+
+RUN install-php-extensions intl pdo_pgsql apcu
+RUN echo "apc.enabled=1" > /usr/local/etc/php/conf.d/98-apcu.ini && echo "apc.shm_size=64M" >> /usr/local/etc/php/conf.d/98-apcu.ini
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY techempower-json/shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY techempower-full/codeigniter/Caddyfile /etc/caddy/Caddyfile
+
+WORKDIR /app
+RUN rm -rf /app/* /app/.[!.]* \
+    && composer create-project --no-interaction --prefer-dist codeigniter4/appstarter .
+
+COPY techempower-full/shared/BenchDb.php /app/app/Db/BenchDb.php
+COPY techempower-full/codeigniter/BenchController.php /app/app/Controllers/BenchController.php
+COPY techempower-full/codeigniter/Routes.php /app/app/Config/Routes.php
+
+RUN sed -i 's/PDO::ATTR_EMULATE_PREPARES => false,/PDO::ATTR_EMULATE_PREPARES => false, PDO::ATTR_PERSISTENT => true,/' /app/app/Db/BenchDb.php \
+    && printf 'CI_ENVIRONMENT = production\napp.baseURL = "http://127.0.0.1:8080/"\n' > /app/.env \
+    && composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative \
+    && chmod -R 777 /app/writable
+
+ENV CI_ENVIRONMENT=production
+EXPOSE 8080
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

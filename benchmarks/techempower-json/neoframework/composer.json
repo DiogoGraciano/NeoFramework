@@ -1,0 +1,29 @@
+{
+    "name": "neoframework/techempower-json-bench",
+    "type": "project",
+    "minimum-stability": "dev",
+    "prefer-stable": true,
+    "repositories": [
+        {
+            "type": "path",
+            "url": "/neoframework/packages/*",
+            "options": {
+                "symlink": false
+            }
+        }
+    ],
+    "require": {
+        "diogodg/neoframework": "*@dev",
+        "diogodg/neoorm": "*@dev",
+        "diogodg/neoframework-roadrunner": "*@dev"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "App/"
+        }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "classmap-authoritative": true
+    }
+}

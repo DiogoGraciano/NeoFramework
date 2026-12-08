@@ -1,0 +1,16 @@
+FROM full-neoframework-frankenphp:latest
+
+WORKDIR /app
+RUN rm -rf /app/App/Controllers/* /app/Cache/*
+COPY benchmarks/techempower-full/neoframework-neoorm/WorldRow.php /app/App/Orm/WorldRow.php
+COPY benchmarks/techempower-full/neoframework-neoorm/WorldTable.php /app/App/Orm/WorldTable.php
+COPY benchmarks/techempower-full/neoframework-neoorm/FortuneRow.php /app/App/Orm/FortuneRow.php
+COPY benchmarks/techempower-full/neoframework-neoorm/FortuneTable.php /app/App/Orm/FortuneTable.php
+COPY benchmarks/techempower-full/neoframework-neoorm/OrmBenchController.php /app/App/Controllers/OrmBenchController.php
+
+RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
+    && php warmup.php \
+    && chmod -R 777 /app/Cache
+
+EXPOSE 8080
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

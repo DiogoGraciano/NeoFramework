@@ -1,0 +1,34 @@
+FROM dunglas/frankenphp:1-php8.4-alpine
+
+RUN install-php-extensions pcntl
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY laravel/Caddyfile /etc/caddy/Caddyfile
+
+WORKDIR /app
+RUN rm -rf /app/* /app/.[!.]* \
+    && composer create-project --no-interaction --prefer-dist laravel/laravel . \
+    && composer require --no-interaction laravel/octane \
+    && php artisan octane:install --server=frankenphp --no-interaction
+
+COPY laravel/JsonController.php /app/app/Http/Controllers/JsonController.php
+COPY laravel/bench.php /app/routes/bench.php
+COPY laravel/app.php /app/bootstrap/app.php
+
+RUN sed -i 's/APP_ENV=local/APP_ENV=production/' .env \
+    && sed -i 's/APP_DEBUG=true/APP_DEBUG=false/' .env \
+    && sed -i 's/LOG_LEVEL=debug/LOG_LEVEL=error/' .env \
+    && rm -f bootstrap/cache/*.php \
+    && composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative \
+    && printf '<?php\n$_SERVER["FRANKENPHP_WORKER"] = "1";\n$_SERVER["APP_BASE_PATH"] = dirname(__DIR__);\n$_SERVER["APP_PUBLIC_PATH"] = __DIR__;\n$_SERVER["MAX_REQUESTS"] = "10000000";\nrequire __DIR__ . "/../vendor/laravel/octane/bin/frankenphp-worker.php";\n' > public/frankenphp-worker.php \
+    && php artisan config:cache \
+    && php artisan route:cache \
+    && chmod -R 777 /app/storage /app/bootstrap/cache
+
+ENV APP_BASE_PATH=/app
+ENV OCTANE_SERVER=frankenphp
+ENV FRANKENPHP_WORKER=1
+ENV MAX_REQUESTS=10000000
+
+EXPOSE 8080
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

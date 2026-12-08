@@ -1,0 +1,10 @@
+FROM neoframework-php:latest
+
+COPY --from=ghcr.io/roadrunner-server/roadrunner:latest /usr/bin/rr /usr/local/bin/rr
+COPY benchmarks/techempower-json/shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+
+WORKDIR /app
+COPY --from=bench-neoframework-frankenphp:latest /app /app
+
+EXPOSE 8080
+CMD ["rr", "serve", "-c", "/app/.rr.yaml"]

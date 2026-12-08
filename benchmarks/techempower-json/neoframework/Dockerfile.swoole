@@ -1,0 +1,13 @@
+FROM neoframework-php:latest
+
+RUN apk add --no-cache openssl-dev \
+    && MAKEFLAGS="-j$(nproc)" pecl install -D 'enable-sockets="no" enable-openssl="no" enable-mysqlnd="no" enable-swoole-curl="no" enable-cares="no" enable-brotli="no" enable-swoole-pgsql="no" enable-swoole-sqlite="no"' swoole \
+    && docker-php-ext-enable swoole
+
+COPY benchmarks/techempower-json/shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+
+WORKDIR /app
+COPY --from=bench-neoframework-frankenphp:latest /app /app
+
+EXPOSE 8080
+CMD ["php", "/app/worker-swoole.php"]

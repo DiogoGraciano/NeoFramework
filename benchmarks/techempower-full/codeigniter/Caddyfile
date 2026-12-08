@@ -1,0 +1,12 @@
+{
+	frankenphp {
+		num_threads 32
+	}
+	auto_https off
+	admin off
+}
+
+:8080 {
+	root * /app/public
+	php_server
+}

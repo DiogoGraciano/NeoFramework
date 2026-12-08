@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NeoORM 2 Otimizado — Antes × Depois (TechEmpower R23 DB)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 14px 16px;
+  }
+  .kpi-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  .kpi-value {
+    font-size: 21px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .kpi-value.accent { color: var(--primary); }
+  .kpi-value.good { color: var(--success, var(--chart-2)); }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 3px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .panel-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 12px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 600px) {
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 10px;
+  }
+  .card-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .card-gain {
+    font-family: var(--font-mono, monospace);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--success, var(--chart-2));
+  }
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .row {
+    display: grid;
+    grid-template-columns: 128px 1fr 56px;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .lbl {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--foreground);
+  }
+  .lbl.hi { font-weight: 700; color: var(--primary); }
+  .lbl.dim { color: var(--muted-foreground); }
+  .track {
+    height: 14px;
+    background: var(--card);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .val {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .foot {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    padding: 0 2px;
+  }
+</style>
+</head>
+<body>
+<div class="stack">
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Single DB (/db)</div>
+      <div class="kpi-value accent">44.058 req/s</div>
+      <div class="kpi-sub">+38% · 95% do PDO · 3,85× Eloquent</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Fortunes (/fortunes)</div>
+      <div class="kpi-value good">43.721 req/s</div>
+      <div class="kpi-sub">+31% · 100% do PDO · 4,20× Eloquent</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Queries (20)</div>
+      <div class="kpi-value good">7.877 req/s</div>
+      <div class="kpi-sub">+128% (2,28×) · 3,87× Eloquent</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Updates (20)</div>
+      <div class="kpi-value good">4.089 req/s</div>
+      <div class="kpi-sub">+132% (2,32×) · 3,83× Eloquent</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">NeoORM 2 Otimizado vs Referências no Mesmo Runtime (FrankenPHP 16 workers, PostgreSQL 17)</div>
+      <div class="panel-sub">Cache LRU de PDOStatement + Compiler compartilhado + bypass InstrumentedPdo sem listeners</div>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="dot" style="background: var(--primary)"></span>NeoORM 2 (Depois)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--muted-foreground); opacity: 0.6"></span>NeoORM 2 (Antes)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-2, #10b981)"></span>NeoFramework / Symfony (PDO puro)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-5, #64748b)"></span>Laravel 13 (Eloquent)</span>
+    </div>
+
+    <div class="grid-2" id="grid"></div>
+  </div>
+
+  <div class="foot">
+    Todos no mesmo FrankenPHP Worker (16 workers), PHP 8.4.28 + OPcache/JIT, PostgreSQL 17, wrk -t4 -d5s (c64/c256) · 1.538 testes ORM + PostgreSQL + PHPStan nível 8 aprovados.
+  </div>
+
+</div>
+
+<script>
+const cards = [
+  {
+    title: "Single DB Query (/db)",
+    gain: "1,38× (+38%)",
+    rows: [
+      { label: "Neo · PDO puro", val: 46526, color: "var(--chart-2, #10b981)" },
+      { label: "NeoORM 2 (Depois)", val: 44058, color: "var(--primary)", cls: "hi" },
+      { label: "Symfony 7.4 (PDO)", val: 35514, color: "var(--chart-2, #10b981)" },
+      { label: "NeoORM 2 (Antes)", val: 31954, color: "var(--muted-foreground)", opacity: 0.55, cls: "dim" },
+      { label: "Laravel 13 Eloquent", val: 11447, color: "var(--chart-5, #64748b)" },
+    ]
+  },
+  {
+    title: "Fortunes (/fortunes)",
+    gain: "1,31× (+31%)",
+    rows: [
+      { label: "NeoORM 2 (Depois)", val: 43721, color: "var(--primary)", cls: "hi" },
+      { label: "Neo · PDO puro", val: 43495, color: "var(--chart-2, #10b981)" },
+      { label: "Symfony 7.4 (PDO)", val: 34707, color: "var(--chart-2, #10b981)" },
+      { label: "NeoORM 2 (Antes)", val: 33478, color: "var(--muted-foreground)", opacity: 0.55, cls: "dim" },
+      { label: "Laravel 13 Eloquent", val: 10413, color: "var(--chart-5, #64748b)" },
+    ]
+  },
+  {
+    title: "Multiple Queries (20)",
+    gain: "2,28× (+128%)",
+    rows: [
+      { label: "Neo · PDO puro", val: 10074, color: "var(--chart-2, #10b981)" },
+      { label: "Symfony 7.4 (PDO)", val: 8338, color: "var(--chart-2, #10b981)" },
+      { label: "NeoORM 2 (Depois)", val: 7877, color: "var(--primary)", cls: "hi" },
+      { label: "NeoORM 2 (Antes)", val: 3456, color: "var(--muted-foreground)", opacity: 0.55, cls: "dim" },
+      { label: "Laravel 13 Eloquent", val: 2038, color: "var(--chart-5, #64748b)" },
+    ]
+  },
+  {
+    title: "Database Updates (20)",
+    gain: "2,32× (+132%)",
+    rows: [
+      { label: "Neo · PDO puro", val: 5916, color: "var(--chart-2, #10b981)" },
+      { label: "Symfony 7.4 (PDO)", val: 5577, color: "var(--chart-2, #10b981)" },
+      { label: "NeoORM 2 (Depois)", val: 4089, color: "var(--primary)", cls: "hi" },
+      { label: "NeoORM 2 (Antes)", val: 1762, color: "var(--muted-foreground)", opacity: 0.55, cls: "dim" },
+      { label: "Laravel 13 Eloquent", val: 1068, color: "var(--chart-5, #64748b)" },
+    ]
+  },
+];
+
+const grid = document.getElementById("grid");
+cards.forEach(c => {
+  const max = Math.max(...c.rows.map(r => r.val));
+  const el = document.createElement("div");
+  el.className = "card";
+  let html = "";
+  c.rows.forEach(r => {
+    const pct = Math.max(2, (r.val / max) * 100);
+    const op = r.opacity ? `;opacity:${r.opacity}` : "";
+    html += `
+      <div class="row">
+        <div class="lbl ${r.cls || ''}">${r.label}</div>
+        <div class="track"><div class="fill" style="width:${pct.toFixed(1)}%;background:${r.color}${op}"></div></div>
+        <div class="val" ${r.cls === 'dim' ? 'style="color:var(--muted-foreground)"' : ''}>${r.val.toLocaleString('pt-BR')}</div>
+      </div>
+    `;
+  });
+  el.innerHTML = `
+    <div class="card-head">
+      <span class="card-title">${c.title}</span>
+      <span class="card-gain">${c.gain}</span>
+    </div>
+    <div class="bars">${html}</div>
+  `;
+  grid.appendChild(el);
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Antes × Depois — NeoFramework Otimizado (TechEmpower R23 JSON)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 14px 16px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .kpi-value.accent { color: var(--primary); }
+  .kpi-value.good { color: var(--success, var(--chart-2)); }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 3px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .panel-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 10px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .ba-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .ba-item {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ba-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 12.5px;
+  }
+  .ba-name { font-weight: 600; color: var(--foreground); }
+  .ba-badge {
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--success, var(--chart-2));
+  }
+  .ba-bar-row {
+    display: grid;
+    grid-template-columns: 52px 1fr 78px;
+    align-items: center;
+    gap: 8px;
+    font-size: 11px;
+  }
+  .ba-tag {
+    color: var(--muted-foreground);
+    font-size: 10.5px;
+  }
+  .bar-track {
+    height: 18px;
+    background: var(--secondary);
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 5px;
+  }
+  .bar-val {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 235px 1fr 74px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+  @media (max-width: 560px) {
+    .bar-row {
+      grid-template-columns: 1fr 72px;
+      gap: 4px 8px;
+    }
+    .bar-label { grid-column: 1 / -1; }
+  }
+  .bar-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--foreground);
+    font-weight: 500;
+  }
+  .bar-label.neo {
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .bar-label small {
+    font-weight: 400;
+    color: var(--muted-foreground);
+    font-size: 10.5px;
+  }
+  .callout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .callout strong { color: var(--foreground); }
+  .callout-val {
+    font-family: var(--font-mono, monospace);
+    font-weight: 700;
+    color: var(--chart-3, var(--primary));
+  }
+  .foot {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    padding: 0 2px;
+  }
+</style>
+</head>
+<body>
+<div class="stack">
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Swoole (Oficial)</div>
+      <div class="kpi-value accent">226.5k req/s</div>
+      <div class="kpi-sub">3,05× antes · 13,6× Laravel</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">FrankenPHP (Oficial)</div>
+      <div class="kpi-value good">62.2k req/s</div>
+      <div class="kpi-sub">11,0× antes · 1,33× Symfony</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">RoadRunner (Oficial)</div>
+      <div class="kpi-value good">46.6k req/s</div>
+      <div class="kpi-sub">6,36× antes · p99 12,7 ms</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">PHP-FPM + Nginx</div>
+      <div class="kpi-value">17.7k req/s</div>
+      <div class="kpi-sub">2,34× antes · > Symfony FPM</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">NeoFramework: Antes × Depois nos 4 Runtimes Oficiais</div>
+      <div class="panel-sub">Sessão lazy + StringStream + hot path do HttpKernel / ActionHandler</div>
+    </div>
+    <div class="legend">
+      <span class="legend-item"><span class="dot" style="background: var(--muted-foreground)"></span>Antes das correções</span>
+      <span class="legend-item"><span class="dot" style="background: var(--primary)"></span>Depois das correções</span>
+    </div>
+    <div class="ba-list" id="ba-list"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Novo Ranking Geral — TechEmpower R23 JSON (PHP 8.4.28 + OPcache/JIT)</div>
+      <div class="panel-sub">Todos os runtimes oficiais out-of-the-box · req/s (maior é melhor)</div>
+    </div>
+
+    <div class="callout">
+      <div><strong>Webman 2 (Workerman + libevent, 16 workers)</strong> — líder PHP no TechEmpower R23</div>
+      <div class="callout-val">470.313 req/s · p99 1,09 ms</div>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="dot" style="background: var(--primary)"></span>NeoFramework (Oficial pós-otimização)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-2, #10b981)"></span>Frameworks (FrankenPHP Worker)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-5, #64748b)"></span>Clássico (Nginx + PHP-FPM)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-4, #a855f7)"></span>Baseline (PHP Raw FrankenPHP)</span>
+    </div>
+
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <div class="foot">
+    Mesmo ambiente e metodologia: 16 threads · PHP 8.4.28 + OPcache/JIT · wrk 4.2.0 (-t4 -d8s, c16/64/256/512, warmup 3s) · 578/578 testes Core + PHPStan + CS Fixer aprovados.
+  </div>
+
+</div>
+
+<script>
+const beforeAfter = [
+  { name: "NeoFramework (SwooleWorker)", before: 74235, after: 226464, mult: "3,05× (+205%)" },
+  { name: "NeoFramework (FrankenPhpWorker)", before: 5640, after: 62241, mult: "11,04× (+1.004%)" },
+  { name: "NeoFramework (RoadRunnerWorker)", before: 7333, after: 46633, mult: "6,36× (+536%)" },
+  { name: "NeoFramework (Nginx + PHP-FPM)", before: 7536, after: 17651, mult: "2,34× (+134%)" },
+];
+
+const baMax = 240000;
+const baEl = document.getElementById("ba-list");
+beforeAfter.forEach(item => {
+  const wrap = document.createElement("div");
+  wrap.className = "ba-item";
+  const bPct = Math.max(1.5, (item.before / baMax) * 100);
+  const aPct = Math.max(1.5, (item.after / baMax) * 100);
+  wrap.innerHTML = `
+    <div class="ba-header">
+      <span class="ba-name">${item.name}</span>
+      <span class="ba-badge">${item.mult}</span>
+    </div>
+    <div class="ba-bar-row">
+      <span class="ba-tag">Antes</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${bPct.toFixed(2)}%;background:var(--muted-foreground);opacity:0.55"></div></div>
+      <span class="bar-val" style="color:var(--muted-foreground)">${item.before.toLocaleString('pt-BR')}</span>
+    </div>
+    <div class="ba-bar-row">
+      <span class="ba-tag">Depois</span>
+      <div class="bar-track"><div class="bar-fill" style="width:${aPct.toFixed(2)}%;background:var(--primary)"></div></div>
+      <span class="bar-val">${item.after.toLocaleString('pt-BR')}</span>
+    </div>
+  `;
+  baEl.appendChild(wrap);
+});
+
+const entries = [
+  { name: "NeoFramework", sub: "SwooleWorker", rps: 226464, color: "var(--primary)", neo: true },
+  { name: "PHP Raw", sub: "FrankenPHP", rps: 93503, color: "var(--chart-4, #a855f7)", neo: false },
+  { name: "Slim 4", sub: "FrankenPHP", rps: 66259, color: "var(--chart-2, #10b981)", neo: false },
+  { name: "NeoFramework", sub: "FrankenPhpWorker", rps: 62241, color: "var(--primary)", neo: true },
+  { name: "Symfony 7.4", sub: "FrankenPHP", rps: 46794, color: "var(--chart-2, #10b981)", neo: false },
+  { name: "NeoFramework", sub: "RoadRunnerWorker", rps: 46633, color: "var(--primary)", neo: true },
+  { name: "Slim 4", sub: "Nginx + FPM", rps: 44915, color: "var(--chart-5, #64748b)", neo: false },
+  { name: "NeoFramework", sub: "Nginx + FPM", rps: 17651, color: "var(--primary)", neo: true },
+  { name: "Laravel 13", sub: "Octane FrankenPHP", rps: 16612, color: "var(--chart-2, #10b981)", neo: false },
+  { name: "Symfony 7.4", sub: "Nginx + FPM", rps: 16212, color: "var(--chart-5, #64748b)", neo: false },
+  { name: "Laravel 13", sub: "Nginx + FPM", rps: 7773, color: "var(--chart-5, #64748b)", neo: false },
+];
+
+const maxRps = 235000;
+const barsEl = document.getElementById("bars");
+entries.forEach(e => {
+  const row = document.createElement("div");
+  row.className = "bar-row";
+  const pct = Math.min(100, (e.rps / maxRps) * 100);
+  row.innerHTML = `
+    <div class="bar-label ${e.neo ? 'neo' : ''}">${e.name} <small>(${e.sub})</small></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(2)}%;background:${e.color}"></div></div>
+    <div class="bar-val">${e.rps.toLocaleString('pt-BR')}</div>
+  `;
+  barsEl.appendChild(row);
+});
+</script>
+</body>
+</html>

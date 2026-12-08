@@ -27,3 +27,4 @@
 /skeleton/public/build/
 /skeleton/hot
 /skeleton/.env
+/benchmarks/*/results/*.txt

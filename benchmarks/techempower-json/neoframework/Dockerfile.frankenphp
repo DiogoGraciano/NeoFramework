@@ -1,0 +1,26 @@
+FROM dunglas/frankenphp:1-php8.4-alpine
+
+RUN install-php-extensions intl
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY benchmarks/techempower-json/shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY benchmarks/techempower-json/shared/Caddyfile /etc/caddy/Caddyfile
+
+COPY packages /neoframework/packages
+WORKDIR /app
+COPY benchmarks/techempower-json/neoframework/composer.json /app/composer.json
+COPY benchmarks/techempower-json/neoframework/App /app/App
+COPY benchmarks/techempower-json/neoframework/Config /app/Config
+COPY benchmarks/techempower-json/neoframework/warmup.php /app/warmup.php
+COPY benchmarks/techempower-json/neoframework/worker-swoole.php /app/worker-swoole.php
+COPY benchmarks/techempower-json/neoframework/worker-roadrunner.php /app/worker-roadrunner.php
+COPY benchmarks/techempower-json/neoframework/.rr.yaml /app/.rr.yaml
+
+RUN composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative --ignore-platform-req=ext-sockets \
+    && php warmup.php \
+    && mkdir -p /app/Logs /tmp/php-sessions \
+    && chmod -R 777 /app/Cache /app/Logs /tmp/php-sessions
+
+COPY benchmarks/techempower-json/neoframework/public/index-frankenphp.php /app/public/index.php
+
+EXPOSE 8080
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

@@ -1,0 +1,16 @@
+{
+	frankenphp {
+		num_threads 16
+		worker {
+			file /app/public/index.php
+			num 16
+		}
+	}
+	auto_https off
+	admin off
+}
+
+:8080 {
+	root * /app/public
+	php_server
+}

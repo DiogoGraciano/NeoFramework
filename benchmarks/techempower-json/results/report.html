@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TechEmpower R23 JSON Benchmark — NeoFramework vs PHP Frameworks</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 14px 16px;
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  .kpi-value {
+    font-size: 22px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .kpi-value.accent { color: var(--primary); }
+  .kpi-value.good { color: var(--success, var(--chart-2)); }
+  .kpi-value.warn { color: var(--warning, var(--chart-4)); }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 3px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .panel-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 10px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .bars {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .bar-row {
+    display: grid;
+    grid-template-columns: 245px 1fr 72px;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+  @media (max-width: 560px) {
+    .bar-row {
+      grid-template-columns: 1fr 72px;
+      gap: 4px 8px;
+    }
+    .bar-label { grid-column: 1 / -1; }
+  }
+  .bar-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--foreground);
+    font-weight: 500;
+  }
+  .bar-label.neo {
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .bar-label small {
+    font-weight: 400;
+    color: var(--muted-foreground);
+    font-size: 10.5px;
+  }
+  .bar-track {
+    height: 20px;
+    background: var(--secondary);
+    border-radius: 5px;
+    overflow: hidden;
+    position: relative;
+  }
+  .bar-fill {
+    height: 100%;
+    border-radius: 5px;
+    transition: width 0.3s ease;
+  }
+  .bar-val {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-size: 11.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .callout {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    border-radius: 8px;
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .callout strong { color: var(--foreground); }
+  .callout-val {
+    font-family: var(--font-mono, monospace);
+    font-weight: 700;
+    color: var(--chart-3, var(--primary));
+  }
+  .svg-wrap {
+    width: 100%;
+    height: 235px;
+  }
+  .svg-wrap svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .impact-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+  }
+  .impact-box {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .impact-head {
+    font-size: 11.5px;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  .impact-num {
+    font-size: 18px;
+    font-weight: 700;
+    font-family: var(--font-mono, monospace);
+  }
+  .impact-note {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 4px;
+  }
+  .foot {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    padding: 0 2px;
+  }
+</style>
+</head>
+<body>
+<div class="stack">
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">NeoFramework (Swoole)</div>
+      <div class="kpi-value accent">74.2k req/s</div>
+      <div class="kpi-sub">4.47× Laravel · 1.59× Symfony</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">NeoFramework (FrankenPHP)</div>
+      <div class="kpi-value good">41.3k req/s</div>
+      <div class="kpi-sub">Stateless · 2.49× Laravel Octane</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Impacto Session::start()</div>
+      <div class="kpi-value warn">-86.3%</div>
+      <div class="kpi-sub">5.6k vs 41.3k req/s (7.3× menor)</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Líder PHP (Webman)</div>
+      <div class="kpi-value">470.3k req/s</div>
+      <div class="kpi-sub">Workerman + libevent (R23 top)</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Throughput de Pico — TechEmpower R23 JSON (/json, PHP 8.4.28 + OPcache/JIT)</div>
+      <div class="panel-sub">Escala 0–100k req/s (Webman destacado acima)</div>
+    </div>
+
+    <div class="callout">
+      <div><strong>Webman 2 (Workerman + libevent, 16 workers)</strong> — referência async pura PHP (TechEmpower R23 líder)</div>
+      <div class="callout-val">470.313 req/s · p99 1,09 ms</div>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="dot" style="background: var(--primary)"></span>NeoFramework (Stateless / Swoole)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--warning, #d97706)"></span>NeoFramework (Padrão c/ Session::start)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-2, #10b981)"></span>Outros Frameworks (FrankenPHP)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-5, #64748b)"></span>Clássico (Nginx + PHP-FPM)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-4, #a855f7)"></span>Baseline (PHP Raw)</span>
+    </div>
+
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Escala por Concorrência (wrk -t4 -d8s · c16 → c512)</div>
+      <div class="panel-sub">Frameworks persistentes (req/s, maior é melhor)</div>
+    </div>
+    <div class="legend" id="line-legend"></div>
+    <div class="svg-wrap" id="line-chart"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Diagnóstico NeoFramework: Stateless API vs Sessão Obrigatória</div>
+      <div class="panel-sub">Mesmo HttpKernel, roteador e container — apenas removendo Session::start() em /json</div>
+    </div>
+    <div class="impact-grid">
+      <div class="impact-box">
+        <div class="impact-head">FrankenPHP (Padrão c/ Session::start)</div>
+        <div class="impact-num" style="color: var(--warning, #d97706)">5.640 req/s</div>
+        <div class="impact-note">Degrada para 2.325 req/s em c512 · p99 300 ms · grava sess_* em disco por req</div>
+      </div>
+      <div class="impact-box">
+        <div class="impact-head">FrankenPHP (Stateless API)</div>
+        <div class="impact-num" style="color: var(--primary)">41.290 req/s</div>
+        <div class="impact-note">Escala até c512 com 0 erros · p99 37 ms · <strong>+632% (+7,3×)</strong></div>
+      </div>
+      <div class="impact-box">
+        <div class="impact-head">Swoole HTTP Server (Stateless API)</div>
+        <div class="impact-num" style="color: var(--success, #10b981)">74.235 req/s</div>
+        <div class="impact-note">Menor latência entre frameworks PSR-7/15 · p99 6,39 ms · <strong>+1.216% (+13,2×)</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Hardware: 16 threads (8C/16T) · PHP 8.4.28 + OPcache + JIT (tracing 128M) · 16 workers (persistentes) / 32 workers (FPM) · wrk 4.2.0 (-t4 -d8s, warmup 3s) · Payload validado: {"message":"Hello, World!"} (27 B).
+  </div>
+
+</div>
+
+<script>
+const entries = [
+  { name: "PHP Raw", sub: "FrankenPHP", rps: 93503, color: "var(--chart-4, #a855f7)", neo: false },
+  { name: "NeoFramework", sub: "Swoole · stateless", rps: 74235, color: "var(--primary)", neo: true },
+  { name: "Slim 4", sub: "FrankenPHP", rps: 66259, color: "var(--chart-2, #10b981)", neo: false },
+  { name: "Symfony 7.4", sub: "FrankenPHP", rps: 46794, color: "var(--chart-2, #10b981)", neo: false },
+  { name: "Slim 4", sub: "Nginx + FPM", rps: 44915, color: "var(--chart-5, #64748b)", neo: false },
+  { name: "NeoFramework", sub: "FrankenPHP · stateless", rps: 41290, color: "var(--primary)", neo: true },
+  { name: "Laravel 13", sub: "Octane FrankenPHP", rps: 16612, color: "var(--chart-2, #10b981)", neo: false },
+  { name: "Symfony 7.4", sub: "Nginx + FPM", rps: 16212, color: "var(--chart-5, #64748b)", neo: false },
+  { name: "Laravel 13", sub: "Nginx + FPM", rps: 7773, color: "var(--chart-5, #64748b)", neo: false },
+  { name: "NeoFramework", sub: "FPM · c/ sessão", rps: 7536, color: "var(--warning, #d97706)", neo: true },
+  { name: "NeoFramework", sub: "RoadRunner · c/ sessão", rps: 7333, color: "var(--warning, #d97706)", neo: true },
+  { name: "NeoFramework", sub: "FrankenPHP · c/ sessão", rps: 5640, color: "var(--warning, #d97706)", neo: true },
+];
+
+const maxRps = 100000;
+const barsEl = document.getElementById("bars");
+entries.forEach(e => {
+  const row = document.createElement("div");
+  row.className = "bar-row";
+  const pct = Math.min(100, (e.rps / maxRps) * 100);
+  row.innerHTML = `
+    <div class="bar-label ${e.neo ? 'neo' : ''}">${e.name} <small>(${e.sub})</small></div>
+    <div class="bar-track"><div class="bar-fill" style="width:${pct.toFixed(2)}%;background:${e.color}"></div></div>
+    <div class="bar-val">${e.rps.toLocaleString('pt-BR')}</div>
+  `;
+  barsEl.appendChild(row);
+});
+
+// Concurrency scaling SVG chart
+const series = [
+  { label: "NeoFramework (Swoole)", color: "var(--primary)", width: 2.8, data: [59558, 72000, 74235, 73262] },
+  { label: "Slim 4 (FrankenPHP)", color: "var(--chart-2, #10b981)", width: 2.0, data: [58093, 62290, 64536, 66259] },
+  { label: "Symfony 7.4 (FrankenPHP)", color: "var(--chart-3, #8b5cf6)", width: 2.0, data: [39078, 41614, 43835, 46794] },
+  { label: "NeoFramework (FrankenPHP stateless)", color: "var(--chart-1, #3b82f6)", width: 2.6, dash: "6,3", data: [34225, 37204, 39326, 41290] },
+  { label: "Laravel 13 (Octane)", color: "var(--chart-5, #94a3b8)", width: 2.0, data: [14573, 16447, 16375, 16612] },
+  { label: "NeoFramework (FrankenPHP c/ sessão)", color: "var(--warning, #d97706)", width: 2.2, dash: "3,3", data: [5640, 3586, 2672, 2325] },
+];
+const xLabels = ["c16", "c64", "c256", "c512"];
+
+const legEl = document.getElementById("line-legend");
+series.forEach(s => {
+  const sp = document.createElement("span");
+  sp.className = "legend-item";
+  sp.innerHTML = `<span class="dot" style="background:${s.color}"></span>${s.label}`;
+  legEl.appendChild(sp);
+});
+
+const W = 680, H = 235, padL = 52, padR = 24, padT = 14, padB = 30;
+const plotW = W - padL - padR;
+const plotH = H - padT - padB;
+const yMax = 80000;
+const xAt = i => padL + (i / (xLabels.length - 1)) * plotW;
+const yAt = v => padT + plotH - (v / yMax) * plotH;
+
+let svg = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">`;
+for (let y = 0; y <= yMax; y += 20000) {
+  const py = yAt(y);
+  svg += `<line x1="${padL}" y1="${py}" x2="${W - padR}" y2="${py}" stroke="var(--border)" stroke-width="1" />`;
+  svg += `<text x="${padL - 8}" y="${py + 4}" text-anchor="end" fill="var(--muted-foreground)" font-size="11" font-family="var(--font-mono, monospace)">${y === 0 ? '0' : (y/1000) + 'k'}</text>`;
+}
+xLabels.forEach((lbl, i) => {
+  const px = xAt(i);
+  svg += `<text x="${px}" y="${H - 8}" text-anchor="middle" fill="var(--muted-foreground)" font-size="11" font-family="var(--font-mono, monospace)">${lbl}</text>`;
+});
+series.forEach(s => {
+  const pts = s.data.map((v, i) => `${xAt(i).toFixed(1)},${yAt(v).toFixed(1)}`).join(" ");
+  const dashAttr = s.dash ? `stroke-dasharray="${s.dash}"` : "";
+  svg += `<polyline fill="none" stroke="${s.color}" stroke-width="${s.width}" ${dashAttr} points="${pts}" />`;
+  s.data.forEach((v, i) => {
+    svg += `<circle cx="${xAt(i).toFixed(1)}" cy="${yAt(v).toFixed(1)}" r="3.5" fill="${s.color}" />`;
+  });
+});
+svg += `</svg>`;
+document.getElementById("line-chart").innerHTML = svg;
+</script>
+</body>
+</html>

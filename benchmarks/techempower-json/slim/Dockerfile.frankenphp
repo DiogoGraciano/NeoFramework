@@ -1,0 +1,14 @@
+FROM dunglas/frankenphp:1-php8.4-alpine
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY shared/Caddyfile /etc/caddy/Caddyfile
+
+WORKDIR /app
+COPY slim/composer.json /app/composer.json
+RUN composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative
+
+COPY slim/index-frankenphp.php /app/public/index.php
+
+EXPOSE 8080
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

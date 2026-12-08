@@ -1,0 +1,28 @@
+FROM php:8.4-fpm-alpine
+
+RUN apk add --no-cache nginx
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY shared/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-bench.conf
+COPY shared/nginx.conf /etc/nginx/nginx.conf
+COPY shared/fpm-entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+WORKDIR /app
+RUN composer create-project --no-interaction --prefer-dist laravel/laravel .
+
+COPY laravel/JsonController.php /app/app/Http/Controllers/JsonController.php
+COPY laravel/bench.php /app/routes/bench.php
+COPY laravel/app.php /app/bootstrap/app.php
+
+RUN sed -i 's/APP_ENV=local/APP_ENV=production/' .env \
+    && sed -i 's/APP_DEBUG=true/APP_DEBUG=false/' .env \
+    && sed -i 's/LOG_LEVEL=debug/LOG_LEVEL=error/' .env \
+    && rm -f bootstrap/cache/*.php \
+    && composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative \
+    && php artisan config:cache \
+    && php artisan route:cache \
+    && chmod -R 777 /app/storage /app/bootstrap/cache
+
+EXPOSE 8080
+CMD ["/usr/local/bin/entrypoint.sh"]

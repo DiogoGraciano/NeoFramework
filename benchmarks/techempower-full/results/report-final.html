@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TechEmpower Round 23 — Placar Final (10 Stacks PHP)</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .stack { display: flex; flex-direction: column; gap: 16px; }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 14px 16px;
+  }
+  .kpi-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  .kpi-value {
+    font-size: 21px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .kpi-value.accent { color: var(--primary); }
+  .kpi-value.good { color: var(--success, var(--chart-2)); }
+  .kpi-sub { font-size: 11px; color: var(--muted-foreground); margin-top: 3px; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .panel-title { font-size: 14px; font-weight: 600; color: var(--foreground); }
+  .panel-sub { font-size: 11px; color: var(--muted-foreground); }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 12px;
+  }
+  .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 3px; display: inline-block; }
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 600px) { .charts-grid { grid-template-columns: 1fr; } }
+  .mini-card {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .mini-title { font-size: 12.5px; font-weight: 600; margin-bottom: 2px; color: var(--foreground); }
+  .mini-sub { font-size: 10.5px; color: var(--muted-foreground); margin-bottom: 9px; }
+  .mini-bars { display: flex; flex-direction: column; gap: 5px; }
+  .m-row {
+    display: grid;
+    grid-template-columns: 126px 1fr 56px;
+    align-items: center;
+    gap: 6px;
+    font-size: 10.8px;
+  }
+  .m-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--foreground); }
+  .m-label.neo { font-weight: 700; color: var(--primary); }
+  .m-track { height: 12px; background: var(--card); border-radius: 4px; overflow: hidden; }
+  .m-fill { height: 100%; border-radius: 4px; }
+  .m-val {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .foot { font-size: 11px; color: var(--muted-foreground); padding: 0 2px; }
+</style>
+</head>
+<body>
+<div class="stack">
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">Neo · Workerman</div>
+      <div class="kpi-value accent">250k req/s</div>
+      <div class="kpi-sub">JSON & Plaintext · 0,88 ms avg</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Neo · Workerman DB</div>
+      <div class="kpi-value good">96.5k req/s</div>
+      <div class="kpi-sub">95%–97% do Webman em Q20/U20</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">NeoORM 2 (FrankenPHP)</div>
+      <div class="kpi-value good">44.1k req/s</div>
+      <div class="kpi-sub">3,8×–4,2× Laravel · > Symfony PDO</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">vs CodeIgniter 4</div>
+      <div class="kpi-value">32,6× / 2,3×</div>
+      <div class="kpi-sub">Workerman / mesmo FPM (/json)</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Placar Final — TechEmpower Round 23 (10 Stacks PHP · req/s, maior é melhor)</div>
+      <div class="panel-sub">PHP 8.4.28 + OPcache/JIT · PostgreSQL 17 · 16 workers (persistentes) / 32 (clássicos)</div>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="dot" style="background: var(--chart-3, #f59e0b)"></span>Webman 2</span>
+      <span class="legend-item"><span class="dot" style="background: var(--primary)"></span>NeoFramework (Workerman / Swoole / FrankenPHP · PDO)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-4, #a855f7)"></span>NeoFramework (NeoORM 2)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-2, #10b981)"></span>Slim 4 / Symfony 7.4</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-5, #64748b)"></span>Laravel 13 / CodeIgniter 4</span>
+    </div>
+
+    <div class="charts-grid" id="charts-grid"></div>
+  </div>
+
+  <div class="foot">
+    Hardware: 16 threads · PHP 8.4.28 + OPcache/JIT · PostgreSQL 17 · wrk 4.2.0 · Todos os resultados documentados em docs/operations/benchmarks.md e README.md.
+  </div>
+
+</div>
+
+<script>
+const meta = {
+  "webman":                  { label: "Webman 2",        color: "var(--chart-3, #f59e0b)", neo: false },
+  "neoframework-workerman":  { label: "Neo · Workerman", color: "var(--primary)",          neo: true  },
+  "neoframework-swoole":     { label: "Neo · Swoole",    color: "var(--primary)",          neo: true  },
+  "slim-frankenphp":         { label: "Slim 4",          color: "var(--chart-2, #10b981)", neo: false },
+  "neoframework-frankenphp": { label: "Neo · Franken",   color: "var(--primary)",          neo: true  },
+  "neoframework-neoorm":     { label: "Neo · NeoORM 2",  color: "var(--chart-4, #a855f7)", neo: true  },
+  "symfony-frankenphp":      { label: "Symfony 7.4",     color: "var(--chart-2, #10b981)", neo: false },
+  "laravel-frankenphp":      { label: "Laravel 13",      color: "var(--chart-5, #64748b)", neo: false },
+  "codeigniter-fpm":         { label: "CodeIgniter 4",   color: "var(--chart-5, #64748b)", neo: false },
+};
+
+const charts = [
+  {
+    title: "JSON Serialization",
+    sub: "GET /json",
+    rows: [
+      ["webman", 470313],
+      ["neoframework-workerman", 250014],
+      ["neoframework-swoole", 226464],
+      ["slim-frankenphp", 66259],
+      ["neoframework-frankenphp", 62241],
+      ["symfony-frankenphp", 46794],
+      ["laravel-frankenphp", 16612],
+      ["codeigniter-fpm", 7661],
+    ]
+  },
+  {
+    title: "Single DB Query",
+    sub: "GET /db · PostgreSQL 17",
+    rows: [
+      ["webman", 182583],
+      ["neoframework-workerman", 96474],
+      ["neoframework-swoole", 90012],
+      ["slim-frankenphp", 50199],
+      ["neoframework-frankenphp", 46526],
+      ["neoframework-neoorm", 44058],
+      ["symfony-frankenphp", 35514],
+      ["laravel-frankenphp", 11447],
+      ["codeigniter-fpm", 6745],
+    ]
+  },
+  {
+    title: "Multiple Queries (20)",
+    sub: "GET /queries?queries=20",
+    rows: [
+      ["webman", 15246],
+      ["neoframework-workerman", 14546],
+      ["neoframework-swoole", 14292],
+      ["slim-frankenphp", 10435],
+      ["neoframework-frankenphp", 10074],
+      ["symfony-frankenphp", 8338],
+      ["neoframework-neoorm", 7877],
+      ["codeigniter-fpm", 4210],
+      ["laravel-frankenphp", 2038],
+    ]
+  },
+  {
+    title: "Fortunes",
+    sub: "GET /fortunes · sort + XSS escape",
+    rows: [
+      ["webman", 145007],
+      ["neoframework-workerman", 90298],
+      ["neoframework-swoole", 84105],
+      ["slim-frankenphp", 48714],
+      ["neoframework-neoorm", 43721],
+      ["neoframework-frankenphp", 43495],
+      ["symfony-frankenphp", 34707],
+      ["laravel-frankenphp", 10413],
+      ["codeigniter-fpm", 6957],
+    ]
+  },
+  {
+    title: "Database Updates (20)",
+    sub: "GET /updates?queries=20",
+    rows: [
+      ["webman", 7186],
+      ["neoframework-swoole", 6947],
+      ["neoframework-workerman", 6939],
+      ["slim-frankenphp", 6015],
+      ["neoframework-frankenphp", 5916],
+      ["symfony-frankenphp", 5577],
+      ["neoframework-neoorm", 4089],
+      ["codeigniter-fpm", 2999],
+      ["laravel-frankenphp", 1068],
+    ]
+  },
+  {
+    title: "Cached Queries (20)",
+    sub: "GET /cached-queries?count=20",
+    rows: [
+      ["webman", 435612],
+      ["neoframework-workerman", 216130],
+      ["neoframework-swoole", 188796],
+      ["slim-frankenphp", 60122],
+      ["neoframework-frankenphp", 54952],
+      ["neoframework-neoorm", 54737],
+      ["symfony-frankenphp", 24664],
+      ["laravel-frankenphp", 15271],
+      ["codeigniter-fpm", 3097],
+    ]
+  },
+];
+
+const fmt = v => v >= 100000 ? (v / 1000).toFixed(0) + "k" : v.toLocaleString("pt-BR");
+
+const grid = document.getElementById("charts-grid");
+charts.forEach(c => {
+  const max = Math.max(...c.rows.map(r => r[1]));
+  const card = document.createElement("div");
+  card.className = "mini-card";
+  let rowsHtml = "";
+  c.rows.forEach(([key, val]) => {
+    const m = meta[key];
+    const pct = Math.max(2, (val / max) * 100);
+    rowsHtml += `
+      <div class="m-row">
+        <div class="m-label ${m.neo ? 'neo' : ''}">${m.label}</div>
+        <div class="m-track"><div class="m-fill" style="width:${pct.toFixed(1)}%;background:${m.color}"></div></div>
+        <div class="m-val">${fmt(val)}</div>
+      </div>
+    `;
+  });
+  card.innerHTML = `
+    <div class="mini-title">${c.title}</div>
+    <div class="mini-sub">${c.sub}</div>
+    <div class="mini-bars">${rowsHtml}</div>
+  `;
+  grid.appendChild(card);
+});
+</script>
+</body>
+</html>

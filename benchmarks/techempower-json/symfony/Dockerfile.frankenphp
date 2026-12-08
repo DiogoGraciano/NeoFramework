@@ -1,0 +1,24 @@
+FROM dunglas/frankenphp:1-php8.4-alpine
+
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY shared/Caddyfile /etc/caddy/Caddyfile
+
+ENV APP_ENV=prod
+ENV APP_DEBUG=0
+
+WORKDIR /app
+RUN rm -rf /app/* /app/.[!.]* \
+    && composer create-project --no-interaction --prefer-dist symfony/skeleton:"^7.4" . \
+    && composer require --no-interaction runtime/frankenphp-symfony
+
+COPY symfony/JsonController.php /app/src/Controller/JsonController.php
+
+RUN composer dump-autoload --optimize --classmap-authoritative --no-dev \
+    && php bin/console cache:clear --env=prod --no-debug \
+    && php bin/console cache:warmup --env=prod --no-debug \
+    && chmod -R 777 /app/var
+
+ENV APP_RUNTIME=Runtime\\FrankenPhpSymfony\\Runtime
+EXPOSE 8080
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

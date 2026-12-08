@@ -61,19 +61,56 @@ Kernel::loadEnv();
 }
 ```
 
-O adapter coleta ciclos de memória, isola exceções por requisição, abre e fecha a sessão a cada callback e respeita `MAX_REQUESTS` para reciclagem controlada.
+O adapter coleta ciclos de memória, isola exceções por requisição, abre a sessão **sob demanda (lazy)** apenas quando a rota acessa `Session::*` e respeita `MAX_REQUESTS` para reciclagem controlada.
 
 ## RoadRunner
 
 O adapter `NeoFramework\RoadRunner\RoadRunnerWorker` já faz parte de `neoframework/neoframework` e exige apenas as dependências do RoadRunner (`spiral/roadrunner-http` e `nyholm/psr7`).
 
-Ele integra automaticamente o `SessionBridge` para transpor cookies PSR-7 para a sessão PHP e limpar `$_SESSION`, `$_COOKIE` e `session_id()` ao final de cada requisição. Veja o guia completo em [Módulo RoadRunner](/modules/roadrunner).
+Ele integra automaticamente o `SessionBridge` (com abertura lazy de sessão) para transpor cookies PSR-7 para a sessão PHP e limpar `$_SESSION`, `$_COOKIE` e `session_id()` ao final de cada requisição. Veja o guia completo em [Módulo RoadRunner](/modules/roadrunner).
 
 ## Swoole
 
 O Core inclui `NeoFramework\Core\Runtime\SwooleWorker`, e `RequestScopeContext` isola o escopo por ID de corrotina quando a extensão está ativa.
 
-Por padrão, o worker opera de forma **sequencial** (`worker_num=1`, `enable_coroutine=false`) para proteger integrações que ainda utilizam `$_SESSION`, `$_COOKIE` e headers globais. Habilite corrotinas concorrentes somente após garantir que nenhuma dependência da aplicação compartilha superglobais entre requisições.
+Por padrão, o worker opera de forma **sequencial** (`worker_num=1`, `enable_coroutine=false`) para proteger integrações que ainda utilizam `$_SESSION`, `$_COOKIE` e headers globais. Em produção, escale `worker_num` conforme o número de núcleos disponíveis. Habilite corrotinas concorrentes somente após garantir que nenhuma dependência da aplicação compartilha superglobais entre requisições.
+
+## Workerman
+
+O Core inclui `NeoFramework\Core\Runtime\WorkermanWorker`, que roda sobre o pacote PHP puro `workerman/workerman` (opcional — instale com `composer require workerman/workerman`, e opcionalmente `ext-event` para usar `libevent`/`epoll`):
+
+```php
+<?php
+declare(strict_types=1);
+
+require __DIR__ . '/vendor/autoload.php';
+
+use NeoFramework\Core\Application;
+use NeoFramework\Core\Kernel;
+use NeoFramework\Core\Runtime\WorkermanWorker;
+use NeoFramework\Core\Support\ProjectRoot;
+
+ProjectRoot::set(__DIR__);
+Kernel::loadEnv();
+
+(new WorkermanWorker(new Application()))->serve(
+    listen: 'http://0.0.0.0:8080',
+    workers: 16,
+    reusePort: true,
+);
+```
+
+Inicie o servidor pela CLI:
+
+```bash
+php worker-workerman.php start
+```
+
+- O `Application::boot()` é executado em `onWorkerStart` (**após o `fork()`** de cada processo filho), garantindo isolamento de conexões PDO/Redis e estado por worker.
+- Assim como no FrankenPHP e no Swoole, a sessão é aberta **sob demanda (lazy)**, evitando I/O de sessão e `Set-Cookie` em APIs stateless.
+- Em produção, publique atrás de um reverse proxy (Nginx, Caddy ou Traefik) para terminação TLS, HTTP/2 e proteção contra slow clients.
+
+Veja os números comparativos de cada runtime em [Benchmarks (TechEmpower R23)](/operations/benchmarks).
 
 ## Regras para código seguro em workers
 

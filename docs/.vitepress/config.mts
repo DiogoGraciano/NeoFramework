@@ -88,6 +88,7 @@ export default defineConfig({
           { text: 'Observabilidade', link: '/operations/observability' },
           { text: 'Testes e fakes', link: '/operations/testing' },
           { text: 'Runtimes persistentes', link: '/operations/runtimes' },
+          { text: 'Benchmarks (TechEmpower R23)', link: '/operations/benchmarks' },
           { text: 'Compatibilidade e SemVer', link: '/operations/compatibility' },
         ],
       },

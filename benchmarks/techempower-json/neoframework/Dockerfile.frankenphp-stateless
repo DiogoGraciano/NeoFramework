@@ -1,0 +1,6 @@
+FROM bench-neoframework-frankenphp:latest
+
+COPY benchmarks/techempower-json/neoframework/public/index-frankenphp-stateless.php /app/public/index.php
+
+EXPOSE 8080
+CMD ["frankenphp", "run", "--config", "/etc/caddy/Caddyfile"]

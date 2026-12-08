@@ -1,0 +1,18 @@
+FROM php:8.4-fpm-alpine
+
+RUN apk add --no-cache nginx
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY shared/php-bench.ini /usr/local/etc/php/conf.d/99-bench.ini
+COPY shared/fpm-pool.conf /usr/local/etc/php-fpm.d/zz-bench.conf
+COPY shared/nginx.conf /etc/nginx/nginx.conf
+COPY shared/fpm-entrypoint.sh /usr/local/bin/entrypoint.sh
+RUN chmod +x /usr/local/bin/entrypoint.sh
+
+WORKDIR /app
+COPY slim/composer.json /app/composer.json
+RUN composer install --no-dev --no-interaction --optimize-autoloader --classmap-authoritative
+
+COPY slim/index-fpm.php /app/public/index.php
+
+EXPOSE 8080
+CMD ["/usr/local/bin/entrypoint.sh"]

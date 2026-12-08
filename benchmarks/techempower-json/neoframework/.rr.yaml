@@ -1,0 +1,16 @@
+version: '3'
+
+server:
+  command: 'php /app/worker-roadrunner.php'
+
+http:
+  address: 0.0.0.0:8080
+  pool:
+    num_workers: 16
+    max_jobs: 0
+    allocate_timeout: 60s
+    destroy_timeout: 60s
+
+logs:
+  mode: production
+  level: error

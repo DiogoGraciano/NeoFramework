@@ -14,7 +14,7 @@ Publicado no Packagist como **`neoframework/neoframework`**, reúne o kernel HTT
 - **Autenticação e autorização:** `SessionGuard`, `BearerTokenGuard` (com `PdoTokenRepository` para PostgreSQL/MySQL/SQLite), `JwtGuard` opcional (`HS256`/`HS384`/`HS512`), `PolicyRegistry` (`#[Authorize]`) e `LoginThrottle` contra força bruta.
 - **Segurança por padrão:** CSRF, CORS, headers de segurança e CSP, hosts/proxies confiáveis, rate limiting (janela fixa/deslizante com script Lua no Redis), criptografia autenticada (AES-256-CBC + HMAC-SHA3-512) e auto-escaping HTML em templates.
 - **Views, filas e infraestrutura:** motor de templates com integração nativa ao **Vite** (HMR e Tailwind v4), filas de jobs (`files` e `redis`), agendador (`Scheduler`), cache PSR-6 com tags, e-mail SMTP, uploads seguros em stream (local e S3) e logging estruturado com redação automática de segredos.
-- **Pronto para runtimes persistentes:** suporte testado para **PHP-FPM**, **FrankenPHP**, **RoadRunner** e **Swoole**, com isolamento por `RequestScope` e reset explícito de serviços (`ResettableInterface`).
+- **Pronto para runtimes persistentes:** suporte testado para **PHP-FPM**, **FrankenPHP**, **RoadRunner**, **Swoole** e **Workerman**, com sessão lazy (sob demanda), isolamento por `RequestScope` e reset explícito de serviços (`ResettableInterface`).
 - **Módulos oficiais incluídos:** `BR Support` (CPF, CNPJ numérico/alfanumérico, CEP e DRE), `Image GD` (EXIF + WebP), `OpenTelemetry` (traces e métricas) e `RoadRunner` (worker + `SessionBridge`).
 - **Testes em memória:** `HttpTestCase`/`TestClient` executando o kernel real sem servidor, `DatabaseTransactions` e fakes prontos (`FakeQueue`, `FakeDispatcher`, `FakeMailer`, `FakeCache`, `FakeClock`, `InMemoryDisk`).
 
@@ -39,6 +39,7 @@ Recursos que dependem de SDKs ou extensões externas exigem apenas instalar a de
 | Processamento de imagens (`GdImageProcessor`) | Extensões PHP `ext-gd` (com WebP) e `ext-exif` |
 | OpenTelemetry (`OpenTelemetryTracer` / métricas) | `composer require open-telemetry/api` |
 | RoadRunner (`RoadRunnerWorker`) | `composer require spiral/roadrunner-http nyholm/psr7` |
+| Workerman (`WorkermanWorker`) | `composer require workerman/workerman` (opcional: `ext-event`) |
 
 ## Exemplo rápido
 
@@ -131,6 +132,25 @@ php -S localhost:8000 -t public
 
 Consulte [`skeleton/README.md`](skeleton/README.md) para detalhes completos da estrutura inicial.
 
+## Benchmarks (TechEmpower Round 23)
+
+Medições reproduzíveis na suíte completa de **7 testes** do **TechEmpower Round 23** em PHP **8.4.28** (+ OPcache/JIT, 16 threads, PostgreSQL 17, `wrk 4.2.0`, 16 workers persistentes / 32 workers FPM — req/s, maior é melhor):
+
+| Framework / Stack | JSON | Plaintext | DB (1) | Queries (20) | Fortunes | Updates (20) | Cached (20) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Webman 2** (Workerman · PDO) | 470.313 | 470.924 | 182.583 | 15.246 | 145.007 | 7.186 | 435.612 |
+| **NeoFramework** (`WorkermanWorker` · PDO) | **250.014** | **251.337** | **96.474** | **14.546** | **90.298** | **6.939** | **216.130** |
+| **NeoFramework** (`SwooleWorker` · PDO) | **226.464** | **219.480** | **90.012** | **14.292** | **84.105** | **6.947** | **188.796** |
+| **Slim 4** (FrankenPHP · PDO) | 66.259 | 62.662 | 50.199 | 10.435 | 48.714 | 6.015 | 60.122 |
+| **NeoFramework** (`FrankenPhpWorker` · PDO) | **62.241** | **59.553** | **46.526** | **10.074** | **43.495** | **5.916** | **54.952** |
+| **NeoFramework** (`FrankenPhpWorker` · **NeoORM 2**) | **62.241** | **59.086** | **44.058** | **7.877** | **43.721** | **4.089** | **54.737** |
+| **Symfony 7.4** (FrankenPHP · PDO) | 46.794 | 43.802 | 35.514 | 8.338 | 34.707 | 5.577 | 24.664 |
+| **Laravel 13.45** (Octane FrankenPHP · Eloquent) | 16.612 | 16.376 | 11.447 | 2.038 | 10.413 | 1.068 | 15.271 |
+| **CodeIgniter 4** (Nginx + PHP-FPM · PDO + APCu) | 7.661 | 7.879 | 6.745 | 4.210 | 6.957 | 2.999 | 3.097 |
+| **CodeIgniter 4** (FrankenPHP clássico · PDO + APCu) | 7.167 | 7.425 | 6.334 | 3.913 | 6.524 | 2.857 | 2.821 |
+
+Em modo clássico **Nginx + PHP-FPM** (`/json`, 32 workers): **NeoFramework** `17.651 req/s` vs **Symfony 7.4** `16.212 req/s`, **Laravel 13** `7.773 req/s` e **CodeIgniter 4** `7.661 req/s` (e **RoadRunner** oficial do NeoFramework: `46.633 req/s`). Metodologia completa e instruções de reprodução em [`docs/operations/benchmarks.md`](docs/operations/benchmarks.md) e [`benchmarks/`](benchmarks).
+
 ## Documentação
 
 A documentação completa do framework — guias, referência HTTP, CLI `neof`, **NeoORM**, módulos oficiais e operação — está em [`docs/`](docs) (VitePress) e publicada em [diogograciano.github.io/NeoFramework](https://diogograciano.github.io/NeoFramework/).
@@ -155,6 +175,7 @@ npm run docs:build   # gera o site estático em docs/.vitepress/dist
 | [`packages/roadrunner`](packages/roadrunner) | Worker HTTP PSR-7 para RoadRunner e `SessionBridge` |
 | [`skeleton`](skeleton) | Esqueleto de referência para novas aplicações |
 | [`docs`](docs) | Portal unificado de documentação (VitePress) |
+| [`benchmarks`](benchmarks) | Suíte reproduzível TechEmpower Round 23 (Docker + `wrk`) |
 
 ## Desenvolvimento do framework
 

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TechEmpower Round 23 Completo — 7 Testes × 7 Stacks PHP</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+    color: var(--foreground);
+    line-height: 1.45;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+    gap: 12px;
+  }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 14px 16px;
+  }
+  .kpi-label {
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  .kpi-value {
+    font-size: 21px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .kpi-value.accent { color: var(--primary); }
+  .kpi-value.good { color: var(--success, var(--chart-2)); }
+  .kpi-value.warn { color: var(--warning, var(--chart-3)); }
+  .kpi-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 3px;
+  }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius, 10px);
+    padding: 16px;
+  }
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+  .panel-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--foreground);
+  }
+  .panel-sub {
+    font-size: 11px;
+    color: var(--muted-foreground);
+  }
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 12px;
+  }
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 3px;
+    display: inline-block;
+  }
+  .charts-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 600px) {
+    .charts-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+  .mini-card {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .mini-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    margin-bottom: 2px;
+    color: var(--foreground);
+  }
+  .mini-sub {
+    font-size: 10.5px;
+    color: var(--muted-foreground);
+    margin-bottom: 10px;
+  }
+  .mini-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .m-row {
+    display: grid;
+    grid-template-columns: 124px 1fr 56px;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .m-label {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--foreground);
+  }
+  .m-label.neo {
+    font-weight: 700;
+    color: var(--primary);
+  }
+  .m-track {
+    height: 13px;
+    background: var(--card);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .m-fill {
+    height: 100%;
+    border-radius: 4px;
+  }
+  .m-val {
+    text-align: right;
+    font-family: var(--font-mono, monospace);
+    font-size: 10.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--foreground);
+  }
+  .orm-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+    gap: 10px;
+  }
+  .orm-box {
+    background: var(--secondary);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .orm-label {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 4px;
+  }
+  .orm-val {
+    font-size: 16px;
+    font-weight: 700;
+    font-family: var(--font-mono, monospace);
+  }
+  .orm-note {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-top: 4px;
+  }
+  .foot {
+    font-size: 11px;
+    color: var(--muted-foreground);
+    padding: 0 2px;
+  }
+</style>
+</head>
+<body>
+<div class="stack">
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="kpi-label">NeoFramework Swoole</div>
+      <div class="kpi-value accent">2º Geral (7/7)</div>
+      <div class="kpi-sub">94%–97% do Webman em Queries/Updates</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">vs Symfony 7.4 (FrankenPHP)</div>
+      <div class="kpi-value good">Vence 7 de 7</div>
+      <div class="kpi-sub">+6% a +123% no mesmo runtime</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">NeoORM 2 vs Eloquent</div>
+      <div class="kpi-value good">1,7× a 3,6×</div>
+      <div class="kpi-sub">Mais rápido em todos os testes de DB</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-label">Achado no NeoORM 2</div>
+      <div class="kpi-value warn">-66% em Q20</div>
+      <div class="kpi-sub">prepare() sem cache de PDOStatement</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Suite Completa TechEmpower Round 23 — 6 Novos Benchmarks (req/s, maior é melhor)</div>
+      <div class="panel-sub">PHP 8.4.28 + OPcache/JIT · 16 workers · PostgreSQL 17 · 0 erros em 42/42 execuções</div>
+    </div>
+
+    <div class="legend">
+      <span class="legend-item"><span class="dot" style="background: var(--chart-3, #f59e0b)"></span>Webman 2 (Workerman)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--primary)"></span>NeoFramework (Swoole / FrankenPHP · PDO)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-4, #a855f7)"></span>NeoFramework (FrankenPHP · NeoORM 2)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-2, #10b981)"></span>Slim 4 / Symfony 7.4 (PDO)</span>
+      <span class="legend-item"><span class="dot" style="background: var(--chart-5, #64748b)"></span>Laravel 13 (Octane · Eloquent)</span>
+    </div>
+
+    <div class="charts-grid" id="charts-grid"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-head">
+      <div class="panel-title">Comparativo ORM: NeoORM 2 vs Laravel Eloquent vs PDO (FrankenPHP)</div>
+      <div class="panel-sub">Mesmo hardware, PostgreSQL 17 e 16 workers FrankenPHP</div>
+    </div>
+    <div class="orm-grid">
+      <div class="orm-box">
+        <div class="orm-label">Single DB Query (/db)</div>
+        <div class="orm-val" style="color: var(--primary)">31.954 req/s</div>
+        <div class="orm-note">NeoORM 2 · <strong>2,79×</strong> Laravel Eloquent (11.447) · 69% do PDO puro (46.526)</div>
+      </div>
+      <div class="orm-box">
+        <div class="orm-label">Fortunes (/fortunes)</div>
+        <div class="orm-val" style="color: var(--success, #10b981)">33.478 req/s</div>
+        <div class="orm-note">NeoORM 2 · <strong>3,22×</strong> Laravel Eloquent (10.413) · 77% do PDO puro (43.495)</div>
+      </div>
+      <div class="orm-box">
+        <div class="orm-label">Queries 20 & Updates 20</div>
+        <div class="orm-val" style="color: var(--warning, #f59e0b)">3.456 / 1.762</div>
+        <div class="orm-note"><strong>1,7×</strong> Eloquent, mas ~3× abaixo do PDO por fazer <code>prepare()</code> sem cache a cada query</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Hardware: 16 threads (8C/16T) · PostgreSQL 17 (world=10.000, fortune=12) · wrk 4.2.0 (-t4 -d5s, c64/c256, warmup 2s) · XSS escape e UTF-8 validados em /fortunes.
+  </div>
+
+</div>
+
+<script>
+const meta = {
+  "webman":                  { label: "Webman 2",        color: "var(--chart-3, #f59e0b)", neo: false },
+  "neoframework-swoole":     { label: "Neo · Swoole",    color: "var(--primary)",          neo: true  },
+  "slim-frankenphp":         { label: "Slim 4",          color: "var(--chart-2, #10b981)", neo: false },
+  "neoframework-frankenphp": { label: "Neo · Franken",   color: "var(--primary)",          neo: true  },
+  "symfony-frankenphp":      { label: "Symfony 7.4",     color: "var(--chart-2, #10b981)", neo: false },
+  "neoframework-neoorm":     { label: "Neo · NeoORM 2",  color: "var(--chart-4, #a855f7)", neo: true  },
+  "laravel-frankenphp":      { label: "Laravel 13",      color: "var(--chart-5, #64748b)", neo: false },
+};
+
+const charts = [
+  {
+    title: "Plaintext",
+    sub: "GET /plaintext · Hello, World! (13 B)",
+    rows: [
+      ["webman", 470924],
+      ["neoframework-swoole", 219480],
+      ["slim-frankenphp", 62662],
+      ["neoframework-frankenphp", 59553],
+      ["neoframework-neoorm", 58965],
+      ["symfony-frankenphp", 43802],
+      ["laravel-frankenphp", 16376],
+    ]
+  },
+  {
+    title: "Single DB Query",
+    sub: "GET /db · 1 SELECT aleatório (PostgreSQL 17)",
+    rows: [
+      ["webman", 182583],
+      ["neoframework-swoole", 90012],
+      ["slim-frankenphp", 50199],
+      ["neoframework-frankenphp", 46526],
+      ["symfony-frankenphp", 35514],
+      ["neoframework-neoorm", 31954],
+      ["laravel-frankenphp", 11447],
+    ]
+  },
+  {
+    title: "Multiple Queries (20)",
+    sub: "GET /queries?queries=20 · 20 SELECTs/req",
+    rows: [
+      ["webman", 15246],
+      ["neoframework-swoole", 14292],
+      ["slim-frankenphp", 10435],
+      ["neoframework-frankenphp", 10074],
+      ["symfony-frankenphp", 8338],
+      ["neoframework-neoorm", 3456],
+      ["laravel-frankenphp", 2038],
+    ]
+  },
+  {
+    title: "Fortunes",
+    sub: "GET /fortunes · SELECT + sort + escape XSS HTML",
+    rows: [
+      ["webman", 145007],
+      ["neoframework-swoole", 84105],
+      ["slim-frankenphp", 48714],
+      ["neoframework-frankenphp", 43495],
+      ["symfony-frankenphp", 34707],
+      ["neoframework-neoorm", 33478],
+      ["laravel-frankenphp", 10413],
+    ]
+  },
+  {
+    title: "Database Updates (20)",
+    sub: "GET /updates?queries=20 · 20 SELECTs + 20 UPDATEs",
+    rows: [
+      ["webman", 7186],
+      ["neoframework-swoole", 6947],
+      ["slim-frankenphp", 6015],
+      ["neoframework-frankenphp", 5916],
+      ["symfony-frankenphp", 5577],
+      ["neoframework-neoorm", 1762],
+      ["laravel-frankenphp", 1068],
+    ]
+  },
+  {
+    title: "Cached Queries (20)",
+    sub: "GET /cached-queries?count=20 · cache em memória",
+    rows: [
+      ["webman", 435612],
+      ["neoframework-swoole", 188796],
+      ["slim-frankenphp", 60122],
+      ["neoframework-neoorm", 55034],
+      ["neoframework-frankenphp", 54952],
+      ["symfony-frankenphp", 24664],
+      ["laravel-frankenphp", 15271],
+    ]
+  },
+];
+
+const fmt = v => v >= 100000 ? (v / 1000).toFixed(0) + "k" : v.toLocaleString("pt-BR");
+
+const grid = document.getElementById("charts-grid");
+charts.forEach(c => {
+  const max = Math.max(...c.rows.map(r => r[1]));
+  const card = document.createElement("div");
+  card.className = "mini-card";
+  let rowsHtml = "";
+  c.rows.forEach(([key, val]) => {
+    const m = meta[key];
+    const pct = Math.max(2, (val / max) * 100);
+    rowsHtml += `
+      <div class="m-row">
+        <div class="m-label ${m.neo ? 'neo' : ''}">${m.label}</div>
+        <div class="m-track"><div class="m-fill" style="width:${pct.toFixed(1)}%;background:${m.color}"></div></div>
+        <div class="m-val">${fmt(val)}</div>
+      </div>
+    `;
+  });
+  card.innerHTML = `
+    <div class="mini-title">${c.title}</div>
+    <div class="mini-sub">${c.sub}</div>
+    <div class="mini-bars">${rowsHtml}</div>
+  `;
+  grid.appendChild(card);
+});
+</script>
+</body>
+</html>
