@@ -30,9 +30,10 @@ final readonly class FrankenPhpWorker
 
         $handler = function (): void {
             try {
-                // A sessão não pode permanecer aberta na thread entre callbacks:
-                // além de reter dados, ela manteria o lock do usuário anterior.
-                Session::start();
+                // A sessão abre sob demanda apenas quando a requisição toca em
+                // `Session::*`, evitando I/O de disco e Set-Cookie em rotas
+                // stateless, e é fechada no finally para não reter lock/dados.
+                Session::enableLazyStart();
                 $response = $this->application->handle(Request::fromGlobals());
                 try {
                     $this->emitter->emit($response);
@@ -49,6 +50,7 @@ final readonly class FrankenPhpWorker
                 }
                 echo 'Internal Server Error';
             } finally {
+                Session::disableLazyStart();
                 if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
             }
         };

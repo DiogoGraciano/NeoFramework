@@ -10,6 +10,57 @@ final class Session
 {
     private const CSRF_KEY = "CSRF_TOKEN";
 
+    private static bool $lazyStart = false;
+    private static bool $destroyed = false;
+
+    /**
+     * Habilita a inicialização sob demanda da sessão para a requisição HTTP atual.
+     *
+     * Rotas stateless (como APIs JSON) que nunca acessam `Session::*` evitam
+     * abrir/gravar arquivo de sessão e emitir `Set-Cookie` a cada requisição.
+     */
+    public static function enableLazyStart(): void
+    {
+        self::$lazyStart = true;
+        self::$destroyed = false;
+    }
+
+    public static function disableLazyStart(): void
+    {
+        self::$lazyStart = false;
+        self::$destroyed = false;
+    }
+
+    public static function wasDestroyed(): bool
+    {
+        return self::$destroyed;
+    }
+
+    private static function hasIncomingCookie(): bool
+    {
+        $name = session_name();
+
+        return is_string($name) && isset($_COOKIE[$name]) && $_COOKIE[$name] !== '';
+    }
+
+    private static function hydrateIfNeeded(bool $createIfMissing): void
+    {
+        if (!self::$lazyStart || session_status() !== PHP_SESSION_NONE) {
+            return;
+        }
+
+        $scope = RequestScopeContext::current();
+        if ($scope !== null && $scope->has('neoframework.session')) {
+            return;
+        }
+
+        if (!$createIfMissing && !self::hasIncomingCookie()) {
+            return;
+        }
+
+        self::start();
+    }
+
     /**
      * @param int|string|null $cacheExpire Minutos. Aceita string por
      *        compatibilidade, mas session_cache_expire() exige int — sob
@@ -31,6 +82,11 @@ final class Session
             session_set_cookie_params(['httponly' => $config->httpOnly, 'secure' => $config->secure ?? Url::isSecure(), 'samesite' => $config->sameSite]);
 
             session_start();
+
+            $scope = RequestScopeContext::current();
+            if ($scope !== null && !$scope->has('neoframework.session')) {
+                $scope->set('neoframework.session', is_array($_SESSION ?? null) ? $_SESSION : []);
+            }
 
             self::ensureCsrfToken();
         }
@@ -54,6 +110,7 @@ final class Session
      */
     public static function regenerateCsrfToken():string
     {
+        self::hydrateIfNeeded(true);
         $token = bin2hex(random_bytes(32));
         self::set(self::CSRF_KEY, $token);
 
@@ -62,6 +119,8 @@ final class Session
 
     public static function getCsrfToken():?string
     {
+        self::hydrateIfNeeded(true);
+
         return self::get(self::CSRF_KEY);
     }
 
@@ -70,7 +129,8 @@ final class Session
      */
     public static function validateCsrfToken(?string $token):bool
     {
-        $expected = self::getCsrfToken();
+        self::hydrateIfNeeded(false);
+        $expected = self::get(self::CSRF_KEY);
 
         if (!is_string($expected) || $expected === "" || !is_string($token) || $token === "") {
             return false;
@@ -87,6 +147,7 @@ final class Session
      */
     public static function regenerateId(bool $deleteOldSession = true):bool
     {
+        self::hydrateIfNeeded(true);
         if (session_status() !== PHP_SESSION_ACTIVE) {
             return false;
         }
@@ -96,6 +157,8 @@ final class Session
 
     public static function getId():string
     {
+        self::hydrateIfNeeded(true);
+
         return \session_id();
     }
 
@@ -104,6 +167,7 @@ final class Session
      */
     public static function destroy():bool
     {
+        self::hydrateIfNeeded(false);
         $scope = RequestScopeContext::current();
         if ($scope !== null) {
             $scope->set('neoframework.session', []);
@@ -131,11 +195,17 @@ final class Session
             );
         }
 
-        return session_destroy();
+        $destroyed = session_destroy();
+        if ($destroyed) {
+            self::$destroyed = true;
+        }
+
+        return $destroyed;
     }
 
     public static function set(string $nome, $valor):void
     {
+        self::hydrateIfNeeded(true);
         $scope = RequestScopeContext::current();
         if ($scope !== null) {
             $data = $scope->get('neoframework.session', []);
@@ -157,6 +227,7 @@ final class Session
 
     public static function get(string $nome):mixed
     {
+        self::hydrateIfNeeded(false);
         $scope = RequestScopeContext::current();
         if ($scope !== null) {
             $data = $scope->get('neoframework.session', []);
@@ -171,6 +242,7 @@ final class Session
 
     public static function remove(string $nome): void
     {
+        self::hydrateIfNeeded(false);
         $scope = RequestScopeContext::current();
         if ($scope !== null) {
             $data = $scope->get('neoframework.session', []);
@@ -184,6 +256,7 @@ final class Session
     /** Invalida todos os dados da sessão e troca seu identificador, se houver um. */
     public static function invalidate(): void
     {
+        self::hydrateIfNeeded(false);
         $scope = RequestScopeContext::current();
         if ($scope !== null) $scope->set('neoframework.session', []);
         if (session_status() === PHP_SESSION_ACTIVE) {

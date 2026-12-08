@@ -21,8 +21,17 @@ final readonly class EventDispatcher implements EventDispatcherInterface
         return $this->listeners;
     }
 
+    public function isEmpty(): bool
+    {
+        return $this->listeners instanceof ListenerProvider && $this->listeners->isEmpty();
+    }
+
     public function dispatch(object $event): object
     {
+        if ($this->listeners instanceof ListenerProvider && $this->listeners->isEmpty()) {
+            return $event;
+        }
+
         foreach ($this->listeners->getListenersForEvent($event) as $listener) {
             if ($event instanceof StoppableEventInterface && $event->isPropagationStopped()) {
                 break;

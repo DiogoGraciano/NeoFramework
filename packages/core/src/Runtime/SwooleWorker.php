@@ -80,13 +80,13 @@ final readonly class SwooleWorker
 
         $sessionName = session_name();
         $receivedSession = (string) ($cookies[$sessionName] ?? '');
-        $hadIncoming = preg_match('/^[A-Za-z0-9,-]{22,256}$/', $receivedSession) === 1;
+        $hadIncoming = $receivedSession !== '' && preg_match('/^[A-Za-z0-9,-]{22,256}$/', $receivedSession) === 1;
         if ($hadIncoming) {
             session_id($receivedSession);
         }
 
         try {
-            Session::start();
+            Session::enableLazyStart();
             $rawBody = method_exists($native, 'rawContent') ? (string) ($native->rawContent() ?: '') : '';
             $request = (new Request($method, $scheme . '://' . $host . $target, $headers, $rawBody, '1.1', $_SERVER))
                 ->withCookieParams($cookies)
@@ -100,22 +100,26 @@ final readonly class SwooleWorker
                 $out->header($name, implode(', ', $values));
             }
 
-            $sessionConfig = SessionConfig::from(Config::repository());
-            $secure = $sessionConfig->secure ?? ($scheme === 'https');
-            $sessionId = session_id();
+            $sessionActive = session_status() === PHP_SESSION_ACTIVE;
+            $sessionDestroyed = Session::wasDestroyed();
+            if ($sessionActive || ($sessionDestroyed && $hadIncoming)) {
+                $sessionConfig = SessionConfig::from(Config::repository());
+                $secure = $sessionConfig->secure ?? ($scheme === 'https');
+                $sessionId = $sessionActive ? session_id() : '';
 
-            if (session_status() === PHP_SESSION_ACTIVE && $sessionId !== '' && $sessionId !== $receivedSession) {
-                $cookie = new Cookie(
-                    name: $sessionName,
-                    value: $sessionId,
-                    path: '/',
-                    secure: $secure,
-                    httpOnly: $sessionConfig->httpOnly,
-                    sameSite: $sessionConfig->sameSite,
-                );
-                $out->header('Set-Cookie', $cookie->toHeader());
-            } elseif (session_status() !== PHP_SESSION_ACTIVE && $hadIncoming) {
-                $out->header('Set-Cookie', Cookie::expiring($sessionName, '/', null, $secure)->toHeader());
+                if ($sessionActive && $sessionId !== '' && $sessionId !== $receivedSession) {
+                    $cookie = new Cookie(
+                        name: $sessionName,
+                        value: $sessionId,
+                        path: '/',
+                        secure: $secure,
+                        httpOnly: $sessionConfig->httpOnly,
+                        sameSite: $sessionConfig->sameSite,
+                    );
+                    $out->header('Set-Cookie', $cookie->toHeader());
+                } elseif ($sessionDestroyed && $hadIncoming) {
+                    $out->header('Set-Cookie', Cookie::expiring($sessionName, '/', null, $secure)->toHeader());
+                }
             }
 
             $body = $response->getBody();
@@ -129,10 +133,13 @@ final readonly class SwooleWorker
             $out->header('Content-Type', 'text/plain; charset=utf-8');
             $out->end('Internal Server Error');
         } finally {
+            Session::disableLazyStart();
             if (session_status() === PHP_SESSION_ACTIVE) {
                 session_write_close();
             }
-            session_id('');
+            if ($hadIncoming || session_id() !== '') {
+                session_id('');
+            }
             $_SESSION = [];
             $_COOKIE = [];
             $_SERVER = [];

@@ -10,6 +10,7 @@ use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\Utils;
 use NeoFramework\Core\Http\BasePath;
 use NeoFramework\Core\Http\RequestAttributes;
+use NeoFramework\Core\Http\StringStream;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\UploadedFileInterface;
 use SimpleXMLElement;
@@ -25,16 +26,32 @@ final class Request extends ServerRequest
     public static function fromGlobals(): static
     {
         $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
-        $body = new CachingStream(new LazyOpenStream('php://input', 'r+'));
-        $protocol = str_replace('HTTP/', '', (string) ($_SERVER['SERVER_PROTOCOL'] ?? 'HTTP/1.1'));
+        $hasBody = (isset($_SERVER['CONTENT_LENGTH']) && $_SERVER['CONTENT_LENGTH'] !== '' && $_SERVER['CONTENT_LENGTH'] !== '0')
+            || isset($_SERVER['HTTP_TRANSFER_ENCODING'])
+            || !in_array($method, ['GET', 'HEAD', 'OPTIONS', 'TRACE'], true);
+        $body = $hasBody ? new CachingStream(new LazyOpenStream('php://input', 'r+')) : new StringStream('');
+        $protocol = isset($_SERVER['SERVER_PROTOCOL']) ? str_replace('HTTP/', '', (string) $_SERVER['SERVER_PROTOCOL']) : '1.1';
         $request = new static($method, self::uriFromGlobals($_SERVER), self::getAllHeaders(), $body, $protocol, $_SERVER);
 
-        return $request
-            ->withCookieParams($_COOKIE)
-            ->withQueryParams($_GET)
-            ->withParsedBody($_POST)
-            ->withUploadedFiles(ServerRequest::normalizeFiles($_FILES))
-            ->withAttribute(RequestAttributes::BASE_PATH, BasePath::resolve($_SERVER));
+        if ($_COOKIE !== []) {
+            $request = $request->withCookieParams($_COOKIE);
+        }
+        if ($_GET !== []) {
+            $request = $request->withQueryParams($_GET);
+        }
+        if ($_POST !== []) {
+            $request = $request->withParsedBody($_POST);
+        }
+        if ($_FILES !== []) {
+            $request = $request->withUploadedFiles(ServerRequest::normalizeFiles($_FILES));
+        }
+
+        $basePath = BasePath::resolve($_SERVER);
+        if ($basePath !== '') {
+            $request = $request->withAttribute(RequestAttributes::BASE_PATH, $basePath);
+        }
+
+        return $request;
     }
 
     public static function isXmlHttpRequest(?ServerRequestInterface $request = null): bool

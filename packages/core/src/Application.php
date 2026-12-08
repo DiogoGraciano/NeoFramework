@@ -22,6 +22,7 @@ final class Application
 {
     private ?HttpKernel $kernel;
     private bool $booted = false;
+    private bool $hasOrmConnection = false;
 
     /** @var array<string,ResettableInterface> */
     private array $resettables = [];
@@ -44,7 +45,8 @@ final class Application
             // FrankenPHP ou RoadRunner as regras de banco não eram resolvíveis
             // pelo nome, e `#[Rule('uniqueDb')]` estourava só no worker.
             RespectValidator::registerCoreRules();
-            if (class_exists(\Diogodg\Neoorm\Connection::class)) {
+            $this->hasOrmConnection = class_exists(\Diogodg\Neoorm\Connection::class);
+            if ($this->hasOrmConnection) {
                 \Diogodg\Neoorm\Connection::setPdoFactory(
                     static fn (string $dsn, string $user, string $password, array $options, \Diogodg\Neoorm\DatabaseConfig $dbConfig): \PDO => new \NeoFramework\Core\Observability\InstrumentedPdo($dsn, $user, $password, $options, $dbConfig->database)
                 );
@@ -110,7 +112,7 @@ final class Application
             }
         }
 
-        if (class_exists(\Diogodg\Neoorm\Connection::class)) {
+        if ($this->hasOrmConnection) {
             try {
                 \Diogodg\Neoorm\Connection::resetAfterRequest();
             } catch (\Throwable $error) {

@@ -33,12 +33,30 @@ use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
-final readonly class HttpKernel
+final class HttpKernel
 {
-    private MiddlewareResolver $resolver;
-    public function __construct(private ContainerInterface $container, private Matcher $matcher, private array $middleware = [], private bool $collectsDebugProfiles = false)
-    {
+    private readonly MiddlewareResolver $resolver;
+    private readonly RoutingHandler $routingHandler;
+    private readonly Pipeline $pipeline;
+    private readonly EventDispatcherInterface $baseDispatcher;
+    private readonly ?TracerInterface $baseTracer;
+
+    private static string $entropyBuffer = '';
+    private static int $entropyOffset = 0;
+    private static int $entropyPid = 0;
+
+    public function __construct(
+        private readonly ContainerInterface $container,
+        private readonly Matcher $matcher,
+        private readonly array $middleware = [],
+        private readonly bool $collectsDebugProfiles = false,
+    ) {
         $this->resolver = new MiddlewareResolver($container);
+        $this->routingHandler = new RoutingHandler($matcher, $container, $this->resolver);
+        $this->pipeline = new Pipeline($middleware, $this->resolver, $this->routingHandler);
+        $this->baseDispatcher = \NeoFramework\Core\Events\DispatcherFactory::fromContainer($container);
+        $tracer = $this->resolveTracer();
+        $this->baseTracer = $tracer instanceof NullTracer ? null : $tracer;
     }
     public static function create(?ContainerInterface $container = null): self
     {
@@ -76,37 +94,48 @@ final readonly class HttpKernel
             return $forwarded;
         }
 
-        return bin2hex(random_bytes(16));
+        $pid = getmypid() ?: 0;
+        if (self::$entropyPid !== $pid || self::$entropyOffset + 16 > strlen(self::$entropyBuffer)) {
+            self::$entropyBuffer = random_bytes(4096);
+            self::$entropyOffset = 0;
+            self::$entropyPid = $pid;
+        }
+
+        $bytes = substr(self::$entropyBuffer, self::$entropyOffset, 16);
+        self::$entropyOffset += 16;
+
+        return bin2hex($bytes);
     }
 
     private function dispatcher(): EventDispatcherInterface
     {
-        $dispatcher = \NeoFramework\Core\Events\DispatcherFactory::fromContainer($this->container);
+        $dispatcher = $this->baseDispatcher;
 
         // O coletor é instanciado POR REQUISIÇÃO sobre um clone do provider:
         // mutar um ListenerProvider compartilhado no container acumularia
         // coletores a cada requisição num runtime persistente.
-        $provider = $dispatcher instanceof \NeoFramework\Core\Events\EventDispatcher ? $dispatcher->provider() : null;
+        if ($this->collectsDebugProfiles && $dispatcher instanceof \NeoFramework\Core\Events\EventDispatcher) {
+            $provider = $dispatcher->provider();
+            if ($provider instanceof \NeoFramework\Core\Events\ListenerProvider) {
+                $scopedProvider = clone $provider;
+                $collector = new DebugCollector();
+                foreach ([
+                    \NeoFramework\Core\Events\ControllerInvoked::class,
+                    \NeoFramework\Core\Events\CacheAccessed::class,
+                    \NeoFramework\Core\Events\QueryExecuted::class,
+                    \NeoFramework\Core\Events\ResponseCreated::class,
+                ] as $event) {
+                    $scopedProvider->on($event, $collector);
+                }
 
-        if ($this->collectsDebugProfiles && $provider instanceof \NeoFramework\Core\Events\ListenerProvider) {
-            $scopedProvider = clone $provider;
-            $collector = new DebugCollector();
-            foreach ([
-                \NeoFramework\Core\Events\ControllerInvoked::class,
-                \NeoFramework\Core\Events\CacheAccessed::class,
-                \NeoFramework\Core\Events\QueryExecuted::class,
-                \NeoFramework\Core\Events\ResponseCreated::class,
-            ] as $event) {
-                $scopedProvider->on($event, $collector);
+                return new \NeoFramework\Core\Events\EventDispatcher($scopedProvider);
             }
-
-            return new \NeoFramework\Core\Events\EventDispatcher($scopedProvider);
         }
 
         return $dispatcher;
     }
 
-    private function tracer(): TracerInterface
+    private function resolveTracer(): TracerInterface
     {
         if ($this->container instanceof Container ? $this->container->hasExplicitDefinition(TracerInterface::class) : $this->container->has(TracerInterface::class)) {
             $tracer = $this->container->get(TracerInterface::class);
@@ -126,48 +155,57 @@ final readonly class HttpKernel
         RequestScopeContext::enter($scope);
         $request = $request->withAttribute(RequestAttributes::SCOPE, $scope);
         $scope->set(ServerRequestInterface::class, $request);
-        // A sessão PHP é carregada antes do kernel no FPM; o escopo recebe um
-        // snapshot e só o devolve ao storage ativo ao terminar a requisição.
+        // A sessão PHP só é hidratada no escopo quando já está ativa ou foi
+        // injetada (ex.: TestClient); fora disso o runtime abre sob demanda.
         $seededSession = $request->getAttribute(RequestAttributes::SESSION);
-        $sessionSnapshot = session_status() === PHP_SESSION_ACTIVE && isset($_SESSION)
-            ? $_SESSION
-            : (is_array($seededSession) ? $seededSession : []);
-        $scope->set('neoframework.session', $sessionSnapshot);
+        if (session_status() === PHP_SESSION_ACTIVE && isset($_SESSION)) {
+            $scope->set('neoframework.session', $_SESSION);
+        } elseif (is_array($seededSession)) {
+            $scope->set('neoframework.session', $seededSession);
+        }
         $requestId = $this->requestId($request);
         $scope->set('neoframework.request_id', $requestId);
         $scope->set('neoframework.log_context', ['requestId' => $requestId]);
-        $scope->set(Events::KEY, $this->dispatcher());
+        $dispatcher = $this->dispatcher();
+        $scope->set(Events::KEY, $dispatcher);
+        $hasListeners = !($dispatcher instanceof \NeoFramework\Core\Events\EventDispatcher && $dispatcher->isEmpty());
         $seededIdentity = $request->getAttribute(RequestAttributes::AUTH_IDENTITY);
         if ($seededIdentity instanceof IdentityInterface) {
             AuthContext::set($seededIdentity, (string) $request->getAttribute(RequestAttributes::AUTH_GUARD, 'session'));
         }
-        $startedAt = microtime(true);
-        $span = $this->tracer()->startSpan('http.request', [
+        $startedAt = $hasListeners ? microtime(true) : 0.0;
+        $span = $this->baseTracer?->startSpan('http.request', [
             'http.request.method' => strtoupper($request->getMethod()),
             'url.path' => $request->getUri()->getPath(),
             'request.id' => $requestId,
         ]);
 
         try {
-            Events::dispatch(new RequestReceived($request, $requestId));
-            $response = (new Pipeline($this->middleware, $this->resolver, new RoutingHandler($this->matcher, $this->container, $this->resolver)))->handle($request);
+            if ($hasListeners) {
+                $dispatcher->dispatch(new RequestReceived($request, $requestId));
+            }
+            $response = $this->pipeline->handle($request);
             // O ID acompanha a resposta: sem isso não há como ligar o que o
             // usuário viu ao que ficou no log.
             $response = $response->withHeader('X-Request-Id', $requestId);
             if (strtoupper($request->getMethod()) === 'HEAD') $response = $response->withBody(Utils::streamFor(''));
-            $route = $scope->get(RequestAttributes::ROUTE);
-            if ($route instanceof RouteDefinition) {
-                $span->setAttribute('http.route', $route->path);
+            if ($span !== null) {
+                $route = $scope->get(RequestAttributes::ROUTE);
+                if ($route instanceof RouteDefinition) {
+                    $span->setAttribute('http.route', $route->path);
+                }
+                $span->setAttribute('http.response.status_code', $response->getStatusCode());
             }
-            $span->setAttribute('http.response.status_code', $response->getStatusCode());
-            Events::dispatch(new ResponseCreated($request, $response, (microtime(true) - $startedAt) * 1000));
+            if ($hasListeners) {
+                $dispatcher->dispatch(new ResponseCreated($request, $response, (microtime(true) - $startedAt) * 1000));
+            }
             return $response;
         } catch (\Throwable $error) {
-            $span->recordException($error);
+            $span?->recordException($error);
             throw $error;
         } finally {
-            $span->end();
-            if (session_status() === PHP_SESSION_ACTIVE) {
+            $span?->end();
+            if (session_status() === PHP_SESSION_ACTIVE && $scope->has('neoframework.session')) {
                 $session = $scope->get('neoframework.session', []);
                 $_SESSION = $session;
             }

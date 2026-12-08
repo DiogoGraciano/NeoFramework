@@ -52,7 +52,7 @@ $server->on('request', static function (Swoole\Http\Request $native, Swoole\Http
     if (preg_match('/^[A-Za-z0-9,-]{22,256}$/', $receivedSession) === 1) session_id($receivedSession);
 
     try {
-        Session::start();
+        Session::enableLazyStart();
         $request = (new Request($method, 'http://' . $host . $target, $headers, $native->rawContent(), '1.1', $_SERVER))
             ->withCookieParams($cookies)
             ->withQueryParams($query)
@@ -62,9 +62,11 @@ $server->on('request', static function (Swoole\Http\Request $native, Swoole\Http
         $out->status($response->getStatusCode());
         foreach ($response->getHeaders() as $name => $values) $out->header($name, implode(', ', $values));
 
-        $sessionId = session_id();
-        if ($sessionId !== '' && $sessionId !== $receivedSession) {
-            $out->header('Set-Cookie', $sessionName . '=' . rawurlencode($sessionId) . '; Path=/; HttpOnly; SameSite=Lax');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            $sessionId = session_id();
+            if ($sessionId !== '' && $sessionId !== $receivedSession) {
+                $out->header('Set-Cookie', $sessionName . '=' . rawurlencode($sessionId) . '; Path=/; HttpOnly; SameSite=Lax');
+            }
         }
 
         $body = $response->getBody();
@@ -75,6 +77,7 @@ $server->on('request', static function (Swoole\Http\Request $native, Swoole\Http
         $out->header('Content-Type', 'application/json');
         $out->end(json_encode(['error' => 'runtime failure', 'type' => $error::class], JSON_THROW_ON_ERROR));
     } finally {
+        Session::disableLazyStart();
         if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
         session_id('');
         $_SESSION = [];

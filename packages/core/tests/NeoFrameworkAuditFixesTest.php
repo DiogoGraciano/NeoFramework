@@ -277,22 +277,117 @@ final class NeoFrameworkAuditFixesTest extends TestCase
     public function testRoadRunnerSessionBridgeSetsSecureOnHttpsAndExpiresCookieOnLogout(): void
     {
         $bridge = new SessionBridge();
+
+        // Requisição stateless que não toca em Session::* não deve abrir sessão nem emitir Set-Cookie.
+        $statelessRequest = new Request('GET', 'https://app.example/json');
+        $bridge->open($statelessRequest);
+        $statelessResponse = $bridge->close(new Response(200));
+        self::assertSame('', $statelessResponse->getHeaderLine('Set-Cookie'));
+        self::assertSame(PHP_SESSION_NONE, session_status());
+
+        // Requisição que escreve na sessão abre sob demanda e emite cookie Secure em HTTPS.
         $httpsRequest = new Request('GET', 'https://app.example/login');
         $bridge->open($httpsRequest);
+        Session::set('user_id', 42);
         $response = $bridge->close(new Response(200));
         $setCookie = $response->getHeaderLine('Set-Cookie');
         self::assertStringContainsString('Secure', $setCookie);
 
-        // Extrai o id gerado e simula logout (Session::destroy()).
+        // Extrai o id gerado e valida que rota stateless com cookie existente não destrói a sessão.
         preg_match('/^[^=]+=([^;]+)/', $setCookie, $m);
         self::assertNotEmpty($m[1] ?? '');
 
+        $bridge->open((new Request('GET', 'https://app.example/json'))->withCookieParams([session_name() => $m[1]]));
+        $stillStateless = $bridge->close(new Response(200));
+        self::assertSame('', $stillStateless->getHeaderLine('Set-Cookie'));
+
+        // Simula logout (Session::destroy()) e valida expiração do cookie.
         $logoutRequest = (new Request('POST', 'https://app.example/logout'))
             ->withCookieParams([session_name() => $m[1]]);
         $bridge->open($logoutRequest);
         Session::destroy();
         $logoutResponse = $bridge->close(new Response(204));
         self::assertStringContainsString('Max-Age=0', $logoutResponse->getHeaderLine('Set-Cookie'));
+    }
+
+    public function testStringStreamImplementsPsr7Contract(): void
+    {
+        $stream = new \NeoFramework\Core\Http\StringStream('{"message":"Hello, World!"}');
+        self::assertSame(27, $stream->getSize());
+        self::assertTrue($stream->isSeekable());
+        self::assertTrue($stream->isReadable());
+        self::assertTrue($stream->isWritable());
+        self::assertSame('{"message":', $stream->read(11));
+        self::assertSame(11, $stream->tell());
+        self::assertSame('"Hello, World!"}', $stream->getContents());
+        self::assertTrue($stream->eof());
+        self::assertSame('', $stream->getContents());
+        self::assertSame('', $stream->read(0));
+
+        $stream->rewind();
+        self::assertSame(0, $stream->tell());
+        self::assertSame('{"message":"Hello, World!"}', (string) $stream);
+
+        $stream->seek(2, SEEK_CUR);
+        self::assertSame(2, $stream->tell());
+        $stream->write('XX');
+        self::assertSame('{"XXssage":"Hello, World!"}', (string) $stream);
+        self::assertSame(0, $stream->write(''));
+
+        $stream->seek(0, SEEK_END);
+        self::assertSame(1, $stream->write('!'));
+        self::assertSame(28, $stream->getSize());
+
+        $stream->seek(30, SEEK_SET);
+        self::assertSame(1, $stream->write('Z'));
+        self::assertSame(31, $stream->getSize());
+
+        self::assertIsArray($stream->getMetadata());
+        self::assertTrue($stream->getMetadata('readable'));
+        self::assertNull($stream->getMetadata('unknown'));
+
+        $stream->close();
+        self::assertNull($stream->getSize());
+        self::assertSame('', (string) $stream);
+        self::assertFalse($stream->isSeekable());
+        self::assertFalse($stream->isReadable());
+        self::assertFalse($stream->isWritable());
+        self::assertTrue($stream->eof());
+
+        foreach ([
+            static fn () => $stream->tell(),
+            static fn () => $stream->seek(0),
+            static fn () => $stream->write('a'),
+            static fn () => $stream->read(1),
+            static fn () => $stream->getContents(),
+        ] as $call) {
+            try {
+                $call();
+                self::fail('Esperava RuntimeException em stream detached.');
+            } catch (\RuntimeException) {
+                self::addToAssertionCount(1);
+            }
+        }
+
+        $s2 = new \NeoFramework\Core\Http\StringStream('abc');
+        try {
+            $s2->seek(-1);
+            self::fail('Esperava RuntimeException em offset negativo.');
+        } catch (\RuntimeException) {
+            self::addToAssertionCount(1);
+        }
+        try {
+            $s2->seek(0, 999);
+            self::fail('Esperava InvalidArgumentException em whence inválido.');
+        } catch (\InvalidArgumentException) {
+            self::addToAssertionCount(1);
+        }
+        try {
+            $s2->read(-1);
+            self::fail('Esperava RuntimeException em tamanho negativo.');
+        } catch (\RuntimeException) {
+            self::addToAssertionCount(1);
+        }
     }
 
     public function testRuntimeDoctorInspectEnvironmentChecksGeneralHealth(): void

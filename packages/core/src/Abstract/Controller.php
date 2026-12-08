@@ -74,7 +74,7 @@ abstract class Controller
         return $this->request;
     }
 
-    protected function json(mixed $data, int $status = 200): Response { return (new Response())->json($data, $status); }
+    protected function json(mixed $data, int $status = 200): Response { return Response::fromJson($data, $status); }
     protected function html(string|Layout $content, int $status = 200): Response { return (new Response())->html($content, $status); }
     protected function text(string $content, int $status = 200): Response { return (new Response())->text($content, $status); }
     protected function redirect(string $path, int $status = 302): Response { return (new Response())->go($path, $status); }

@@ -12,6 +12,7 @@ use NeoFramework\Core\Auth\InMemoryTokenRepository;
 use NeoFramework\Core\Auth\NullUserProvider;
 use NeoFramework\Core\Auth\SessionGuard;
 use NeoFramework\Core\Config;
+use NeoFramework\Core\Config\ConfigRepositoryInterface;
 use NeoFramework\Core\Config\HttpConfig;
 use NeoFramework\Core\Events\Events;
 use NeoFramework\Core\Events\RouteMatched;
@@ -31,23 +32,39 @@ use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 
-final readonly class RoutingHandler implements RequestHandlerInterface
+final class RoutingHandler implements RequestHandlerInterface
 {
-    public function __construct(private Matcher $matcher, private ContainerInterface $container, private MiddlewareResolver $resolver) {}
+    private const SAFE_METHODS = ['GET' => true, 'HEAD' => true, 'OPTIONS' => true, 'TRACE' => true];
+
+    private ?ConfigRepositoryInterface $cachedConfigRepo = null;
+    /** @var list<string> */
+    private array $cachedTrustedHosts = [];
+
+    public function __construct(
+        private readonly Matcher $matcher,
+        private readonly ContainerInterface $container,
+        private readonly MiddlewareResolver $resolver,
+    ) {}
+
     public function handle(ServerRequestInterface $request): ResponseInterface
     {
-        $host = $request->getUri()->getHost();
+        $uri = $request->getUri();
+        $host = $uri->getHost();
         $this->assertTrustedHost($host);
 
-        $path = BasePath::strip($request->getUri()->getPath(), (string) $request->getAttribute(RequestAttributes::BASE_PATH, ''));
-        $match = $this->matcher->match($request->getMethod(), $path, $host);
+        $basePath = (string) $request->getAttribute(RequestAttributes::BASE_PATH, '');
+        $path = $basePath === '' ? $uri->getPath() : BasePath::strip($uri->getPath(), $basePath);
+        $method = $request->getMethod();
+        $match = $this->matcher->match($method, $path, $host);
         if ($match->status === 'not_found') throw new NotFoundException();
         if ($match->status === 'options') return (new \NeoFramework\Core\Response(204))->withHeader('Allow', implode(', ', $match->allowedMethods));
         if ($match->status === 'method_not_allowed') throw new MethodNotAllowedException($match->allowedMethods);
         $request = $request->withAttribute(RequestAttributes::ROUTE, $match->route)->withAttribute(RequestAttributes::ROUTE_VARIABLES, $match->variables);
         $scope = $request->getAttribute(RequestAttributes::SCOPE);
         if ($scope instanceof RequestScopeInterface) { $scope->set(ServerRequestInterface::class, $request); $scope->set(RequestAttributes::ROUTE, $match->route); $scope->set(RequestAttributes::ROUTE_VARIABLES, $match->variables); }
-        Events::dispatch(new RouteMatched($request, $match->route, $match->variables));
+        if (Events::hasListeners()) {
+            Events::dispatch(new RouteMatched($request, $match->route, $match->variables));
+        }
 
         // Autentica passivamente antes do RateLimitMiddleware para que
         // RateLimitKey::User e UserOrIp conheçam a identidade autenticada.
@@ -55,22 +72,36 @@ final readonly class RoutingHandler implements RequestHandlerInterface
             $this->tryAuthenticate($match->route, $request);
         }
 
-        $rateLimit = $match->route->rateLimit === null ? [] : [new RateLimitMiddleware($this->rateLimiter(), $this->rateLimitPolicies())];
+        $needsCsrf = $match->route->csrf && !isset(self::SAFE_METHODS[strtoupper($method)]);
+        if ($match->route->middleware === [] && $match->route->rateLimit === null && !$needsCsrf) {
+            return ActionHandler::invoke($match->route, $match->variables, $request, $this->container);
+        }
 
-        return (new Pipeline([...$match->route->middleware, ...$rateLimit, Csrf::class], $this->resolver, new ActionHandler($match->route, $match->variables, $this->container)))->handle($request);
+        $middleware = $match->route->middleware;
+        if ($match->route->rateLimit !== null) {
+            $middleware[] = new RateLimitMiddleware($this->rateLimiter(), $this->rateLimitPolicies());
+        }
+        if ($needsCsrf) {
+            $middleware[] = Csrf::class;
+        }
+
+        return (new Pipeline($middleware, $this->resolver, new ActionHandler($match->route, $match->variables, $this->container)))->handle($request);
     }
 
     private function assertTrustedHost(string $host): void
     {
         if ($host === '') return;
 
-        $trusted = HttpConfig::from(Config::repository())->trustedHosts;
-        if ($trusted === []) return;
+        $repo = Config::repository();
+        if ($this->cachedConfigRepo !== $repo) {
+            $this->cachedTrustedHosts = array_map('strtolower', HttpConfig::from($repo)->trustedHosts);
+            $this->cachedConfigRepo = $repo;
+        }
+
+        if ($this->cachedTrustedHosts === []) return;
 
         $normalized = strtolower($host);
-        foreach ($trusted as $allowed) {
-            if (strtolower($allowed) === $normalized) return;
-        }
+        if (in_array($normalized, $this->cachedTrustedHosts, true)) return;
 
         throw new BadRequestException('Untrusted Host header.');
     }

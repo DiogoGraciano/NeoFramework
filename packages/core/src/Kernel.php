@@ -46,10 +46,16 @@ class Kernel
         }
         $whoops->register();
 
-        Session::start();
-
-        $response = (new Application())->boot()->handle(Request::fromGlobals());
-        (new ResponseEmitter())->emit($response);
+        Session::enableLazyStart();
+        try {
+            $response = (new Application())->boot()->handle(Request::fromGlobals());
+            (new ResponseEmitter())->emit($response);
+        } finally {
+            Session::disableLazyStart();
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+        }
     }
 
     /**

@@ -27,6 +27,7 @@ final class SessionBridge
 
     private bool $hadIncomingId = false;
     private bool $isHttps = false;
+    private bool $strictModeConfigured = false;
 
     public function open(ServerRequestInterface $request): void
     {
@@ -39,28 +40,40 @@ final class SessionBridge
         $this->isHttps = strtolower($request->getUri()->getScheme()) === 'https'
             || strtolower($request->getHeaderLine('X-Forwarded-Proto')) === 'https';
 
-        @ini_set('session.use_strict_mode', '1');
+        if (!$this->strictModeConfigured) {
+            @ini_set('session.use_strict_mode', '1');
+            $this->strictModeConfigured = true;
+        }
 
         $incoming = $cookies[session_name()] ?? null;
         $this->hadIncomingId = $incoming !== null && preg_match(self::ID, $incoming) === 1;
         if ($this->hadIncomingId) session_id((string) $incoming);
 
-        Session::start();
+        Session::enableLazyStart();
     }
 
     public function close(ResponseInterface $response): ResponseInterface
     {
+        $active = session_status() === PHP_SESSION_ACTIVE;
+        $destroyed = Session::wasDestroyed();
+
+        if (!$active && !($destroyed && $this->hadIncomingId)) {
+            $this->cleanup();
+
+            return $response;
+        }
+
         $name = (string) session_name();
         $hadIncoming = $this->hadIncomingId;
         $isHttps = $this->isHttps;
         $config = SessionConfig::from(Config::repository());
         $secure = $config->secure ?? $isHttps;
 
-        if (session_status() !== PHP_SESSION_ACTIVE) {
+        if (!$active) {
             $this->cleanup();
 
             // Se a sessão foi destruída (ex.: logout), envia cookie expirado ao cliente.
-            if ($hadIncoming && $name !== '') {
+            if ($name !== '') {
                 return $response->withAddedHeader('Set-Cookie', Cookie::expiring($name, '/', null, $secure)->toHeader());
             }
 
@@ -89,6 +102,8 @@ final class SessionBridge
     /** Limpa todo estado global de sessão/cookies mesmo quando a sessão não chegou a ficar ativa. */
     public function cleanup(): void
     {
+        Session::disableLazyStart();
+
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
@@ -97,7 +112,9 @@ final class SessionBridge
         // anterior e a próxima requisição, de outra pessoa, abre a sessão dele.
         $_SESSION = [];
         $_COOKIE = [];
-        session_id('');
+        if ($this->hadIncomingId || session_id() !== '') {
+            session_id('');
+        }
         $this->hadIncomingId = false;
         $this->isHttps = false;
     }

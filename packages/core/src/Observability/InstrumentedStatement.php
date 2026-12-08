@@ -27,6 +27,10 @@ final class InstrumentedStatement extends PDOStatement
 
     public function execute(?array $params = null): bool
     {
+        if (!Events::hasListeners()) {
+            return parent::execute($params);
+        }
+
         $startedAt = hrtime(true);
 
         try {

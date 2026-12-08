@@ -60,6 +60,10 @@ final class InstrumentedPdo extends PDO
      */
     private function measure(string $sql, callable $run): mixed
     {
+        if (!Events::hasListeners()) {
+            return $run();
+        }
+
         $startedAt = hrtime(true);
 
         try {

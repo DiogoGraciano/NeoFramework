@@ -23,6 +23,16 @@ final class Events
     {
     }
 
+    public static function hasListeners(): bool
+    {
+        $dispatcher = self::dispatcher();
+        if ($dispatcher === null) {
+            return false;
+        }
+
+        return !($dispatcher instanceof EventDispatcher && $dispatcher->isEmpty());
+    }
+
     public static function dispatch(object $event): object
     {
         return self::dispatcher()?->dispatch($event) ?? $event;

@@ -40,6 +40,11 @@ final class ResponseEmitter
     private function emitBody(ResponseInterface $response): void
     {
         $body = $response->getBody();
+        if ($body instanceof StringStream) {
+            echo (string) $body;
+
+            return;
+        }
         if ($body->isSeekable()) $body->rewind();
 
         // Só um corpo de tamanho desconhecido é gerado enquanto é enviado, e só

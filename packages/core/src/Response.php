@@ -4,14 +4,23 @@ declare(strict_types=1);
 namespace NeoFramework\Core;
 
 use GuzzleHttp\Psr7\Response as GuzzleResponse;
-use GuzzleHttp\Psr7\Utils;
 use NeoFramework\Core\Abstract\Layout;
 use NeoFramework\Core\Http\CacheControl;
 use NeoFramework\Core\Http\Cookie;
+use NeoFramework\Core\Http\StringStream;
 
 /** PSR-7 response with NeoFramework convenience helpers. */
 final class Response extends GuzzleResponse
 {
+    public static function fromJson(mixed $data, int $status = 200): self
+    {
+        return new self(
+            $status,
+            ['Content-Type' => 'application/json; charset=UTF-8'],
+            new StringStream(json_encode($data, JSON_THROW_ON_ERROR)),
+        );
+    }
+
     public function getCode(): int { return $this->getStatusCode(); }
     public function getContent(): string { return (string) $this->getBody(); }
 
@@ -43,7 +52,7 @@ final class Response extends GuzzleResponse
     {
         return $this->withStatus($status)
             ->withHeader('Content-Type', 'application/json; charset=UTF-8')
-            ->withBody(Utils::streamFor(json_encode($data, JSON_THROW_ON_ERROR)));
+            ->withBody(new StringStream(json_encode($data, JSON_THROW_ON_ERROR)));
     }
     public function html(string|Layout $content, int $status = 200): static
     {
@@ -51,13 +60,13 @@ final class Response extends GuzzleResponse
 
         return $this->withStatus($status)
             ->withHeader('Content-Type', 'text/html; charset=UTF-8')
-            ->withBody(Utils::streamFor($body));
+            ->withBody(new StringStream($body));
     }
     public function text(string $content, int $status = 200): static
     {
         return $this->withStatus($status)
             ->withHeader('Content-Type', 'text/plain; charset=UTF-8')
-            ->withBody(Utils::streamFor($content));
+            ->withBody(new StringStream($content));
     }
     public function download(string $contents, string $filename, string $mediaType = 'application/octet-stream', int $status = 200): static
     {
@@ -68,7 +77,7 @@ final class Response extends GuzzleResponse
             ->withHeader('Content-Type', $mediaType)
             ->withHeader('Content-Disposition', 'attachment; filename="' . $filename . '"; filename*=UTF-8\'\'' . rawurlencode($filename))
             ->withHeader('Content-Length', (string) strlen($contents))
-            ->withBody(Utils::streamFor($contents));
+            ->withBody(new StringStream($contents));
     }
     public function go(string $path, int $status = 302): static
     {

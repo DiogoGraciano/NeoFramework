@@ -92,9 +92,18 @@ final class ListenerProvider implements ListenerProviderInterface
         return $provider;
     }
 
+    public function isEmpty(): bool
+    {
+        return $this->listeners === [];
+    }
+
     /** @return iterable<callable> */
     public function getListenersForEvent(object $event): iterable
     {
+        if ($this->listeners === []) {
+            return [];
+        }
+
         foreach ($this->matchedFor($event) as $entry) {
             yield $this->resolve($entry['listener']);
         }
